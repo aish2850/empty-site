@@ -1,0 +1,532 @@
+CYBER SECURITY LAB - SET 1
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal (Ctrl+Alt+T)
+rm -r project              # Remove directory
+top                        # Running processes (press q to exit)
+lscpu                      # CPU information
+whoami                     # Current user
+
+Q2. WIRESHARK - HTTP
+Where: Wireshark
+1. Select active interface -> Start capture.
+2. Visit the assigned websites -> Stop capture.
+3. Filter: http
+4. Select GET request/response; expand IPv4 and HTTP details.
+Sample PDF values:
+Machine IP: 192.168.1.10
+Destination IPs: 142.250.183.14 (Google), 13.107.42.14 (Microsoft)
+Method/version: GET, HTTP/1.1
+Status: 200 OK
+Last-Modified: Tue, 29 Sep 2026 09:14:32 GMT
+First two GET packets: 12, 18
+GET-to-response difference: 0.073315 s
+GET request count: 6
+First-to-last GET difference: 0.597129 s
+Server: Apache/2.4.57 (Ubuntu)
+Use your own capture values if they differ.
+
+Q3. NMAP
+Where: Terminal. Scan only instructor-assigned/authorised lab targets.
+nmap 192.168.225.1
+nmap 192.168.225.1-20
+nmap 192.168.225.1 192.168.225.2 192.168.225.3
+nmap -p 1-1000 192.168.225.1
+
+Q4. HYDRA
+Where: Terminal; only against the provided local practice login service.
+hydra -l student -P passwords.txt -s 5000 -t 1 -f -o found.txt -vV 127.0.0.1 http-post-form "/login:username=^USER^&password=^PASS^:Invalid credentials"
+Sample PDF result: student / student123; 1 valid password found.
+
+Q5. BURP SUITE - REPEATER AND INTRUDER
+Where: Burp Suite; use the assigned lab website.
+Repeater:
+1. Intercept request (proxy 127.0.0.1:8080).
+2. Right-click -> Send to Repeater.
+3. Change a test parameter -> Send -> inspect response.
+Intruder:
+1. Right-click request -> Send to Intruder.
+2. Positions: mark test field.
+3. Payloads: load instructor-provided test values.
+4. Start only against authorised lab; compare response length/status.
+
+Q6. OPENSSL - DES ENCRYPTION/DECRYPTION
+Where: Terminal
+echo "Hello, this is a DES encryption example." > plain.txt
+cat plain.txt
+openssl enc -des-cbc -e -in plain.txt -out encrypted_des.bin -K 0123456789ABCDEF -iv 1234567890ABCDEF -provider legacy -provider default
+openssl enc -des-cbc -d -in encrypted_des.bin -out decrypted_des.txt -K 0123456789ABCDEF -iv 1234567890ABCDEF -provider legacy -provider default
+cat decrypted_des.txt
+Expected: Hello, this is a DES encryption example.
+
+Q7. DVWA - SQL INJECTION
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities -> SQL Injection.
+Use only your local DVWA lab.
+User ID 2: 2
+Retrieve records: 1' OR '1'='1' -- -
+Check columns:
+1' ORDER BY 1 -- -
+1' ORDER BY 2 -- -
+1' ORDER BY 3 -- -   (fails; 2 columns)
+Database: 1' UNION SELECT 1, database() #
+Expected database: dvwa
+Hash sample: 5f4dcc3b5aa765d61d8327deb882cf99 -> password (CrackStation)
+
+Q8. CYBERCHEF - AES
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encrypt recipe:
+Operation AES Encrypt; Key (HEX): 00112233445566778899aabbccddeeff
+IV (HEX): 000102030405060708090a0b0c0d0e0f
+Mode CBC; Input Raw; Output Hex; input HELLO WORLD; click Bake.
+Decrypt: AES Decrypt; same key/IV/mode; input Hex; output Raw; paste ciphertext -> Bake.
+Expected plaintext: HELLO WORLD.
+
+Q9. RSA - C PROGRAM
+Where: C compiler (Code::Blocks/VS Code with GCC).
+1. Create rsa.c -> paste -> compile -> run.
+Compile: gcc rsa.c -o rsa
+Run: ./rsa
+
+#include <stdio.h>
+int main() {
+    int p=3, q=11, n=p*q;
+    int e=3, d=7, msg, cipher=1, decrypt=1;
+    printf("Enter message (number): ");
+    scanf("%d", &msg);
+    for(int i=0; i<e; i++) cipher=(cipher*msg)%n;
+    printf("Encrypted message: %d\\n", cipher);
+    for(int i=0; i<d; i++) decrypt=(decrypt*cipher)%n;
+    printf("Decrypted message: %d\\n", decrypt);
+    return 0;
+}
+
+Input: 4
+Expected: Encrypted message: 31; Decrypted message: 4
+Use a message number from 0 to 32 for this small demonstration.
+
+
+
+
+
+
+CYBER SECURITY LAB - SET 2
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+ip addr
+scp test.txt user@192.168.225.10:/home/user/
+sudo deluser labuser
+sudo <command>              # Run command as superuser
+
+Q2. WIRESHARK - DNS
+Where: Wireshark
+1. Select active interface -> Start capture.
+2. Visit a website -> Stop capture.
+3. Filter: dns
+4. Select query and response; expand Domain Name System and UDP.
+Sample PDF values:
+Transport: UDP
+Query destination port: 53
+Response source port: 53
+Query destination/local DNS IP: 192.168.1.1 (same)
+Query type: A; query answers: 0
+Response answers: 2
+Answer IPs: 142.250.183.14, 142.250.183.78
+OSI layer: Application (Layer 7)
+Use your capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+nmap -O 192.168.225.10
+nmap 192.168.225.0/24
+nmap -sS 192.168.225.10
+nmap -sU 192.168.225.10
+
+Q4. JOHN THE RIPPER
+Where: Terminal; use only instructor-provided lab account/hash files.
+1. Create the lab account as instructed: sudo adduser labuser
+2. Put the labuser entries from /etc/passwd and /etc/shadow into passwd.txt and shadow.txt.
+3. Combine:
+unshadow passwd.txt shadow.txt > unshadow.txt
+4. Run:
+john --wordlist=/usr/shared/wordlists/fastrack.txt --format=crypt unshadow.txt
+5. Show result:
+john --show unshadow.txt
+
+Q5. BURP SUITE - COMPARER AND DECODER
+Where: Burp Suite; use assigned lab website.
+Comparer:
+1. Right-click response -> Send to Comparer (do this for two responses).
+2. Open Comparer -> Words or Bytes -> inspect differences.
+Decoder:
+1. Open Decoder -> paste encoded text.
+2. Choose Decode as -> Base64 / URL / HTML.
+3. Encode as performs the reverse operation.
+
+Q6. DVWA - XSS, COMMAND INJECTION, FILE UPLOAD
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities.
+Reflected XSS: open XSS (Reflected), enter:
+<script>alert('XSS Test')</script>
+Expected: alert box.
+Command Injection: open Command Injection, enter benign test:
+127.0.0.1
+File Upload: upload a harmless test.txt file and observe the result. Explain that unsafe validation can allow dangerous file types. Do not upload executable shells.
+
+Q7. OPENSSL - AES-256-CBC
+Where: Terminal
+echo "Hello, this is an AES encryption example." > plain.txt
+cat plain.txt
+openssl enc -aes-256-cbc -e -pbkdf2 -in plain.txt -out encrypted_aes.bin
+# Enter a password when prompted.
+openssl enc -aes-256-cbc -d -pbkdf2 -in encrypted_aes.bin -out decrypted_aes.txt
+# Enter the same password.
+cat decrypted_aes.txt
+Expected: Hello, this is an AES encryption example.
+
+Q8. CYBERCHEF - DES
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encrypt: DES Encrypt; Key HEX 133457799BBCDFF1; IV HEX 0102030405060708; CBC; input Raw; output Hex; input HELLO WORLD -> Bake.
+Decrypt: DES Decrypt; same key/IV/CBC; input Hex; output Raw; paste ciphertext -> Bake.
+Expected: HELLO WORLD.
+
+Q9. DIFFIE-HELLMAN - C PROGRAM
+Where: C compiler. Create diffie.c, paste, compile and run.
+Compile: gcc diffie.c -o diffie
+Run: ./diffie
+
+#include <stdio.h>
+int main() {
+    int p=23, g=5, a=6, b=15;
+    int A=1, B=1, ka=1, kb=1;
+    for(int i=0; i<a; i++) A=(A*g)%p;
+    for(int i=0; i<b; i++) B=(B*g)%p;
+    for(int i=0; i<a; i++) ka=(ka*B)%p;
+    for(int i=0; i<b; i++) kb=(kb*A)%p;
+    printf("Alice's Public Key: %d\\n", A);
+    printf("Bob's Public Key: %d\\n", B);
+    printf("Alice's Shared Secret: %d\\n", ka);
+    printf("Bob's Shared Secret: %d\\n", kb);
+    return 0;
+}
+
+Expected: A=8, B=19, both shared secrets=2.
+
+
+
+
+
+
+
+CYBER SECURITY LAB - SET 3
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+tar -xvf archive.tar
+zip archive.zip file.txt
+unzip archive.zip
+exit
+chmod 755 test.sh
+sudo chown user test.txt
+
+Q2. WIRESHARK - TCP
+Where: Wireshark
+1. Select active interface -> Start capture.
+2. Generate TCP traffic by visiting a website -> Stop capture.
+3. Filter: tcp
+4. Find connection and inspect SYN, SYN-ACK, ACK packets.
+Sample PDF values:
+Client IP: 192.168.1.10; client port: 49152
+Destination: 142.250.183.14:80
+Handshake: SYN -> SYN, ACK -> ACK
+First SYN: 2.104521 s; third ACK: 2.106873 s
+Time: 0.002352 s = 2.352 ms
+SYN sequence number: 3478291652
+Use your own capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+nmap -A 192.168.225.10
+nmap -sn 192.168.225.0/24
+nmap -sV 192.168.225.10
+nmap -sU -sP -p 53 192.168.225.10
+(If -sP is unsupported, use -sn for host discovery.)
+
+Q4. BURP SUITE - REPEATER AND DECODER
+Where: Burp Suite; use assigned lab website.
+Repeater:
+1. Intercept request using proxy 127.0.0.1:8080.
+2. Right-click -> Send to Repeater.
+3. Edit test parameter -> Send -> inspect response.
+Decoder:
+1. Open Decoder -> paste text.
+2. Decode as Base64 / URL / HTML.
+3. Encode as reverses it.
+
+Q5. HYDRA
+Where: Terminal; only against provided local practice login service.
+hydra -l student -P passwords.txt -s 5000 -t 1 -f -o found.txt -vV 127.0.0.1 http-post-form "/login:username=^USER^&password=^PASS^:Invalid credentials"
+Sample PDF result: student / student123; 1 valid password found.
+
+Q6. DVWA - SQL INJECTION
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities -> SQL Injection.
+Use only local DVWA.
+Second user: 2
+Retrieve records: 1' OR '1'='1' -- -
+Column checks:
+1' ORDER BY 1 -- -
+1' ORDER BY 2 -- -
+1' ORDER BY 3 -- - (fails; 2 columns)
+Database: 1' UNION SELECT 1, database() #
+Expected database: dvwa
+PDF hash sample: 5f4dcc3b5aa765d61d8327deb882cf99 -> password (CrackStation).
+
+Q7. OPENSSL - RSA KEY GENERATION AND ENCRYPTION
+Where: Terminal
+openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
+openssl pkey -in private.pem -pubout -out public.pem
+echo "Hello, this is an RSA encryption example." > message.txt
+cat message.txt
+openssl pkeyutl -encrypt -pubin -inkey public.pem -in message.txt -out encrypted_rsa.bin -pkeyopt rsa_padding_mode:oaep
+
+Q8. CYBERCHEF - RC4
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encrypt: RC4; passphrase SecretKey; input format Latin1; output Latin1 (or Hex); input HELLO WORLD -> Bake.
+Decrypt: RC4 with same passphrase; input Hex if ciphertext is Hex, otherwise Latin1; output Latin1 -> Bake.
+Expected: HELLO WORLD.
+
+Q9. CAESAR CIPHER - C PROGRAM
+Where: C compiler. Create caesar.c, paste, compile and run.
+Compile: gcc caesar.c -o caesar
+Run: ./caesar
+
+#include <stdio.h>
+int main() {
+    char text[100];
+    int key;
+    printf("Enter message: ");
+    scanf("%99s", text);
+    printf("Enter key: ");
+    scanf("%d", &key);
+    key = ((key % 26) + 26) % 26;
+    for(int i=0; text[i]!='\\0'; i++) {
+        if(text[i]>='A' && text[i]<='Z')
+            text[i]=(text[i]-'A'+key)%26+'A';
+    }
+    printf("Encrypted message: %s\\n", text);
+    for(int i=0; text[i]!='\\0'; i++) {
+        if(text[i]>='A' && text[i]<='Z')
+            text[i]=(text[i]-'A'-key+26)%26+'A';
+    }
+    printf("Decrypted message: %s\\n", text);
+    return 0;
+}
+
+Input: HELLO; key: 3
+Expected encrypted: KHOOR
+Expected decrypted: HELLO
+
+
+
+
+
+CYBER SECURITY LAB - SET 4
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+chmod 755 test.sh
+sudo chown user test.txt
+kill 1234
+kill -9 1234
+ping 192.168.225.10
+traceroute 192.168.225.10
+(Replace sample PID/IP with assigned lab values.)
+
+Q2. WIRESHARK - HTTP
+Where: Wireshark
+1. Start capture on active interface.
+2. Visit assigned websites -> Stop capture.
+3. Filter: http
+4. Inspect GET requests/responses, IPv4 and HTTP headers.
+Sample PDF values:
+Machine IP: 192.168.1.10
+Destination IPs: 142.250.183.14 (Google), 151.101.1.69 (Cloudflare)
+Method/version: GET, HTTP/1.1
+Status: 200 OK
+Last-Modified: Tue, 29 Sep 2026 09:14:32 GMT
+First two GET packets: 12, 18
+GET-to-response: 0.073315 s
+GET count: 6
+First-to-last GET: 0.597129 s
+Server: Apache/2.4.57 (Ubuntu)
+Use your own capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+sudo nmap -sX 192.168.225.10
+sudo nmap -sF 192.168.225.10
+nmap -b 192.168.225.10
+nmap -sn 192.168.225.0/24
+
+Q4. HYDRA
+Where: Terminal; only against provided local practice login service.
+hydra -l student -P passwords.txt -s 5000 -t 1 -f -o found.txt -vV 127.0.0.1 http-post-form "/login:username=^USER^&password=^PASS^:Invalid credentials"
+Sample PDF result: student / student123; 1 valid password found.
+
+Q5. BURP SUITE - COMPARER AND INTRUDER
+Where: Burp Suite; assigned lab website.
+Comparer:
+1. Send two responses to Comparer.
+2. Open Comparer -> Words or Bytes.
+3. Review highlighted differences.
+Intruder:
+1. Send request to Intruder.
+2. Positions: mark test field.
+3. Payloads: load instructor-provided test values.
+4. Run only against authorised lab; compare response length/status.
+
+Q6. DVWA - XSS, COMMAND INJECTION, FILE UPLOAD
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities.
+Reflected XSS: XSS (Reflected) input:
+<script>alert('XSS Test')</script>
+Expected: alert box.
+Command Injection: enter benign test 127.0.0.1 in the local lab.
+File Upload: upload harmless test.txt and observe acceptance. Explain the risk of weak file-type/content validation. Do not upload executable shells.
+
+Q7. OPENSSL - HASHES
+Where: Terminal
+echo -n "Hello World" > message.txt
+cat message.txt
+openssl dgst -md5 message.txt
+Expected MD5: b10a8db164e0754105b7a99be72e3fe5
+openssl dgst -sha1 message.txt
+Expected SHA-1: 0a4d55a8d778e5022fab701977c5d840bbc486d0
+openssl dgst -sha256 message.txt
+
+Q8. CYBERCHEF - CAESAR CIPHER
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encryption: use ROT13 operation, amount 3, input HELLO -> Bake -> KHOOR.
+Decryption: amount -3, input KHOOR -> Bake -> HELLO.
+
+Q9. RSA - C PROGRAM
+Where: C compiler. Create rsa.c, paste, compile and run.
+Compile: gcc rsa.c -o rsa
+Run: ./rsa
+
+#include <stdio.h>
+int main() {
+    int p=3, q=11, n=p*q;
+    int e=3, d=7, msg, cipher=1, decrypt=1;
+    printf("Enter message (number): ");
+    scanf("%d", &msg);
+    for(int i=0; i<e; i++) cipher=(cipher*msg)%n;
+    printf("Encrypted message: %d\\n", cipher);
+    for(int i=0; i<d; i++) decrypt=(decrypt*cipher)%n;
+    printf("Decrypted message: %d\\n", decrypt);
+    return 0;
+}
+
+Input: 4
+Expected encrypted: 31
+Expected decrypted: 4
+
+
+
+
+
+CYBER SECURITY LAB - SET 5
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+ip addr
+who
+exit
+ping 192.168.225.10
+
+Q2. WIRESHARK - DNS
+Where: Wireshark
+1. Start capture on active interface.
+2. Visit a website -> Stop capture.
+3. Filter: dns
+4. Inspect DNS query/response and UDP details.
+Sample PDF values:
+Transport: UDP
+Query destination port: 53
+Response source port: 53
+Query destination/local DNS IP: 192.168.1.1 (same)
+Query type: A; query answers: 0
+Response answers: 2
+Answer IPs: 142.250.183.14, 142.250.183.78
+OSI layer: Application (Layer 7)
+Use your own capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+nmap 192.168.225.1-20
+sudo nmap -sS 192.168.225.10
+nmap -sV 192.168.225.10
+nmap -p 1-1000 192.168.225.1
+
+Q4. JOHN THE RIPPER
+Where: Terminal; instructor-provided lab account/hash files only.
+sudo adduser labuser
+# Copy labuser entry from /etc/passwd -> passwd.txt
+# Copy labuser entry from /etc/shadow -> shadow.txt
+unshadow passwd.txt shadow.txt > unshadow.txt
+john --wordlist=/usr/shared/wordlists/fastrack.txt --format=crypt unshadow.txt
+john --show unshadow.txt
+
+Q5. BURP SUITE - COMPARER AND INTRUDER
+Where: Burp Suite; assigned lab website.
+Comparer:
+1. Send two responses to Comparer.
+2. Open Comparer -> Words or Bytes.
+3. Review highlighted differences.
+Intruder:
+1. Send request to Intruder.
+2. Positions: mark test field.
+3. Payloads: load instructor-provided test values.
+4. Run only against authorised lab; compare response length/status.
+
+Q6. DVWA - XSS, COMMAND INJECTION, FILE UPLOAD
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities.
+Reflected XSS: XSS (Reflected), enter:
+<script>alert('XSS Test')</script>
+Expected: alert box.
+Command Injection: enter benign local test 127.0.0.1.
+File Upload: upload harmless test.txt and observe acceptance. Explain weak validation risk; do not upload executable shells.
+
+Q7. OPENSSL - RSA KEY GENERATION/ENCRYPTION
+Where: Terminal
+openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
+openssl pkey -in private.pem -pubout -out public.pem
+echo "Hello, this is an RSA encryption example." > message.txt
+cat message.txt
+openssl pkeyutl -encrypt -pubin -inkey public.pem -in message.txt -out encrypted_rsa.bin -pkeyopt rsa_padding_mode:oaep
+
+Q8. CYBERCHEF - SHA-256
+Where: Browser -> https://gchq.github.io/CyberChef/
+Operation: SHA2; Size 256; Rounds 64; input HELLO WORLD -> Bake.
+Expected 64-character hex digest:
+787ec76dcafd20c1908eb0936a12f91edd105ab5cd7ecc2b1ae2032648345dff
+
+Q9. DIFFIE-HELLMAN - C PROGRAM
+Where: C compiler. Create diffie.c, paste, compile and run.
+Compile: gcc diffie.c -o diffie
+Run: ./diffie
+
+#include <stdio.h>
+int main() {
+    int p=23, g=5, a=6, b=15;
+    int A=1, B=1, ka=1, kb=1;
+    for(int i=0; i<a; i++) A=(A*g)%p;
+    for(int i=0; i<b; i++) B=(B*g)%p;
+    for(int i=0; i<a; i++) ka=(ka*B)%p;
+    for(int i=0; i<b; i++) kb=(kb*A)%p;
+    printf("Alice's Public Key: %d\\n", A);
+    printf("Bob's Public Key: %d\\n", B);
+    printf("Alice's Shared Secret: %d\\n", ka);
+    printf("Bob's Shared Secret: %d\\n", kb);
+    return 0;
+}
+
+Expected: A=8, B=19, both shared secrets=2.
