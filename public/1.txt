@@ -1,26 +1,451 @@
 
-import re
+PROGRAM 1: PySpark – CSV Data Processing
+Question: Read a customer CSV file, calculate statistics, count rows and unique values, update a value, and save the
+modified CSV.
+A. Create input file: customers.csv
+cat > customers.csv <<'EOF'
+id,name,age,salary,city
+1,Asha,22,25000,Mysore
+2,Ravi,25,30000,Bengaluru
+3,Meena,28,35000,Tumakuru
+4,Kiran,30,40000,Mysore
+EOF
+B. Program: q1.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+spark = SparkSession.builder.appName("CSV").getOrCreate()
+df = spark.read.csv("customers.csv", header=True, inferSchema=True)
+df.show()
+df.describe("age", "salary").show()
+print("Total rows:", df.count())
+print("Unique cities:", df.select("city").distinct().count())
+# Update age 22 to 23
+df = df.withColumn("age", when(col("age") == 22, 23).otherwise(col("age")))
+df.write.csv("output_csv", header=True, mode="overwrite")
+spark.stop()
+C. Run
+spark-submit q1.py
+Remember: read → show → describe → count → distinct → when → write.
+PROGRAM 2: PySpark – JSON Data Processing
+Question: Read JSON records, count them, insert a new record, update a record, and save the modified JSON.
+A. Create input file: users.json
+cat > users.json <<'EOF'
+{"id":1,"name":"Asha","age":22}
+{"id":2,"name":"Ravi","age":25}
+{"id":3,"name":"Meena","age":28}
 
-reviews = [
-    ["Samsung mobile is good.", "Late delivery of order.", "Order ORD12345 is delayed.", "Contact abc@gmail.com.", "Samsung battery is excellent."],
-    ["iPhone camera is good.", "Order ORD23456 cancelled.", "Poor customer support.", "Product is damaged.", "Contact xyz@gmail.com."],
-    ["Samsung screen is poor.", "Order ORD34567 arrived.", "Fast delivery service.", "Good product quality.", "Refund is pending."],
-    ["iPhone battery is weak.", "Order ORD45678 is missing.", "Good packaging.", "Contact user@gmail.com.", "Poor quality product."],
-    ["Samsung performance is good.", "Order ORD56789 delivered.", "Late delivery.", "Refund received.", "iPhone display is excellent."]
-]
+ PDF PAGE 3
+Page 3
+EOF
+B. Program: q2.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+spark = SparkSession.builder.appName("JSON").getOrCreate()
+df = spark.read.json("users.json")
+df.show()
+print("Total records:", df.count())
+# Insert one new record
+new = spark.createDataFrame([(4, "Kiran", 30)], ["id", "name", "age"])
+df = df.union(new)
+# Update age of user 2
+df = df.withColumn("age", when(col("id") == 2, 26).otherwise(col("age")))
+df.write.json("output_json", mode="overwrite")
+spark.stop()
+C. Run
+spark-submit q2.py
+JSON input has one JSON object per line. Remember: read → count → union → when → write.
+PROGRAM 3: PySpark – Text Processing and Word Frequency
+Question: Read a text file, remove punctuation, convert to lowercase, remove stopwords, tokenize and count word
+frequency.
+A. Create input file: text.txt
+cat > text.txt <<'EOF'
+Big Data is the future of technology.
+Spark and Python are useful for Big Data.
+The future is data.
+EOF
+B. Program: q3.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+from pyspark.ml.feature import StopWordsRemover
+spark = SparkSession.builder.appName("WordFrequency").getOrCreate()
+df = spark.read.text("text.txt")
+clean = df.select(
+    lower(regexp_replace(col("value"), "[^a-zA-Z ]", "")).alias("text")
+)
+words = clean.select(split(col("text"), " ").alias("words"))
+exploded = words.select(explode(col("words")).alias("word"))
+valid = exploded.filter(col("word") != "")
+remover = StopWordsRemover(inputCol="word", outputCol="filtered")
+# Remove stopwords using a one-word array per row
+arr = valid.select(array("word").alias("words"))
+no_stop = remover.transform(arr)
+final_words = no_stop.select(explode("filtered").alias("word"))
+final_words.groupBy("word").count().orderBy(desc("count")).show()
+spark.stop()
+The program uses Spark's built-in English stopword list. Remember: read → clean → lowercase → split → explode → remove
+stopwords → groupBy/count.
+C. Run
+spark-submit q3.py
+PROGRAM 4: PySpark – Column Selection and Array Processing
+Question: Read text lines into a DataFrame, select columns by name and expression, and retrieve the first array element.
+A. Create input file: lines.txt
 
-# Create 5 files with 5 sentences each
-for i in range(5):
-    with open(f"file{i+1}.txt", "w") as f:
-        f.write("\n".join(reviews[i]))
+ PDF PAGE 4
+Page 4
+cat > lines.txt <<'EOF'
+Big Data analytics
+Spark is useful
+Python programming
+EOF
+B. Program: q4.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+spark = SparkSession.builder.appName("ColumnArray").getOrCreate()
+df = spark.read.text("lines.txt")
+df.show()
+# Select column by name
+df.select("value").show()
+# Transform using expression
+df.select(upper(col("value")).alias("UPPER_TEXT")).show()
+# Split line into an array and select first word
+arr = df.withColumn("words", split(col("value"), " "))
+arr.select(col("words")[0].alias("first_word")).show()
+spark.stop()
+C. Run
+spark-submit q4.py
+PROGRAM 5: PySpark – Column Transformation, Explode and
+Ordering
+Question: Read text, change case, split lines into words, explode each word into a row, and order the results.
+A. Create input file: words.txt
+cat > words.txt <<'EOF'
+Big Data Spark
+Python Spark
+Big Data Analytics
+EOF
+B. Program: q5.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+spark = SparkSession.builder.appName("ExplodeOrder").getOrCreate()
+df = spark.read.text("words.txt")
+# Convert text to lowercase
+df = df.select(lower(col("value")).alias("text"))
+# Split into words and create one row per word
+words = df.select(explode(split(col("text"), " ")).alias("word"))
+# Sort and display top 10 rows
+words.orderBy("word").show(10)
+spark.stop()
+C. Run
+spark-submit q5.py
+Remember: lower → split → explode → orderBy → show.
+PROGRAM 6: PySpark – Filtering Text Data
+Question: Filter text containing Big, demonstrate numeric count conditions, and find rows containing both Big and Data.
+A. Create input file: data.txt
+cat > data.txt <<'EOF'
+Big Data is useful
+Spark is Big
+Data analytics is growing
 
-# Search corpus using regular expression
-pattern = input("Enter search pattern: ")
+ PDF PAGE 5
+Page 5
+Big Data Spark
+Python is easy
+EOF
+B. Program: q6.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+spark = SparkSession.builder.appName("Filtering").getOrCreate()
+df = spark.read.text("data.txt")
+# Rows containing Big
+df.filter(col("value").contains("Big")).show()
+# Create word count column
+df = df.withColumn("count", size(split(col("value"), " ")))
+# Count greater than 5
+df.filter(col("count") > 5).show()
+# Count between 3 and 10
+df.filter(col("count").between(3, 10)).show()
+# Rows containing both Big and Data
+df.filter(
+    col("value").contains("Big") & col("value").contains("Data")
+).show()
+spark.stop()
+C. Run
+spark-submit q6.py
+PROGRAM 7: PySpark – MySQL Data Filtering and Selection
+Question: Read customer data from MySQL, filter age greater than 30 and multiple conditions, select and rename
+columns, and write the result to MySQL.
+A. MySQL setup
+mysql -u root -p
+CREATE DATABASE testdb;
+USE testdb;
+CREATE TABLE users (
+  id INT,
+  name VARCHAR(30),
+  age INT,
+  salary DOUBLE,
+  dept VARCHAR(30)
+);
+INSERT INTO users VALUES
+(1,'Asha',25,25000,'CSE'),
+(2,'Ravi',35,40000,'ISE'),
+(3,'Meena',32,35000,'CSE'),
+(4,'Kiran',28,30000,'ECE');
+B. Program: q7.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+spark = SparkSession.builder.appName("MySQLFilter").getOrCreate()
+url = "jdbc:mysql://localhost:3306/testdb"
+prop = {"user":"root", "password":"password",
+        "driver":"com.mysql.cj.jdbc.Driver"}
+df = spark.read.jdbc(url, "users", properties=prop)
+df.filter(col("age") > 30).show()
+df.filter((col("age") > 30) & (col("dept") == "CSE")).show()
+result = df.select("id", "name", "age")
+result = result.withColumnRenamed("name", "customer_name")
+result.write.jdbc(url, "selected_users", mode="overwrite", properties=prop)
+spark.stop()
+C. Run
 
-for i in range(5):
-    filename = f"file{i+1}.txt"
-    with open(filename) as f:
-        for sentence in f:
-            if re.search(pattern, sentence, re.I):
-                sentence = re.sub(pattern, r"[\g<0>]", sentence, count=1, flags=re.I)
-                print(filename, ":", sentence.strip())
+ PDF PAGE 6
+Page 6
+spark-submit --jars mysql-connector-j-8.3.0.jar q7.py
+Change password to your actual MySQL password. Keep the Connector/J JAR available in the current directory.
+PROGRAM 8: PySpark – MySQL Data Transformation and
+Aggregation
+Question: Read MySQL data, add and drop columns, sort by age, group records, calculate count and average age, and
+write results to MySQL.
+A. Program: q8.py
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import *
+spark = SparkSession.builder.appName("MySQLAggregate").getOrCreate()
+url = "jdbc:mysql://localhost:3306/testdb"
+prop = {"user":"root", "password":"password",
+        "driver":"com.mysql.cj.jdbc.Driver"}
+df = spark.read.jdbc(url, "users", properties=prop)
+# Add a new column
+df = df.withColumn("bonus", col("salary") * 0.10)
+# Drop unwanted column
+df = df.drop("bonus")
+# Sort by age
+df.orderBy("age").show()
+# Group by department and calculate count and average age
+result = df.groupBy("dept").agg(
+    count("*").alias("total"),
+    avg("age").alias("average_age")
+)
+result.show()
+result.write.jdbc(url, "dept_summary", mode="overwrite", properties=prop)
+spark.stop()
+B. Run
+spark-submit --jars mysql-connector-j-8.3.0.jar q8.py
+Remember: read JDBC → withColumn → drop → orderBy → groupBy/agg → write JDBC.
+PROGRAM 9: HDFS – Basic File and Directory Management
+Question: Create a directory, list, upload, read, delete, overwrite using -put -f, verify, and download a file.
+A. Start Hadoop
+start-dfs.sh
+jps
+Check that NameNode and DataNode are running.
+B. Create a local file
+echo "Hello HDFS" > file.txt
+C. HDFS commands
+# Create directory
+hdfs dfs -mkdir -p /lab9
+# List HDFS files
+hdfs dfs -ls /
+# Upload file
+hdfs dfs -put file.txt /lab9
+# Read file
+hdfs dfs -cat /lab9/file.txt
+# Remove file
+hdfs dfs -rm /lab9/file.txt
+
+ PDF PAGE 7
+Page 7
+# Upload again
+hdfs dfs -put file.txt /lab9
+# Overwrite existing file
+echo "Updated HDFS data" > file.txt
+hdfs dfs -put -f file.txt /lab9
+# Verify updated content
+hdfs dfs -cat /lab9/file.txt
+# Download file
+hdfs dfs -get /lab9/file.txt downloaded.txt
+PROGRAM 10: HDFS – File Transfer and Storage Management
+Question: Create a directory, upload and read a file, overwrite using copyFromLocal, download, rename the downloaded
+file, and check storage usage.
+A. Create local file
+echo "HDFS storage example" > data.txt
+B. Commands
+# Create directory
+hdfs dfs -mkdir -p /lab10
+# Upload file
+hdfs dfs -copyFromLocal data.txt /lab10
+# Read file
+hdfs dfs -cat /lab10/data.txt
+# Change local file and overwrite in HDFS
+echo "Updated storage example" > data.txt
+hdfs dfs -copyFromLocal -f data.txt /lab10
+# Download file
+hdfs dfs -copyToLocal /lab10/data.txt
+# Download and rename
+hdfs dfs -copyToLocal /lab10/data.txt renamed.txt
+# Check total and available storage
+hdfs dfs -df -h
+# Check directory/file size
+hdfs dfs -du -h /lab10
+PROGRAM 11: PySpark with HDFS – CSV Data Storage and
+Retrieval
+Question: Create a CSV file, upload it to HDFS, read it using PySpark, display it, write it back in overwrite mode, and
+verify.
+A. Create and upload CSV
+cat > students.csv <<'EOF'
+name,age,marks
+Asha,20,85
+Ravi,21,90
+Meena,20,88
+EOF
+hdfs dfs -mkdir -p /lab11
+hdfs dfs -put -f students.csv /lab11/
+B. Program: q11.py
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.appName("HDFSCSV").getOrCreate()
+df = spark.read.csv(
+    "hdfs://localhost:9000/lab11/students.csv",
+    header=True, inferSchema=True
+)
+df.show()
+
+ PDF PAGE 8
+Page 8
+df.write.csv(
+    "hdfs://localhost:9000/lab11/output",
+    header=True, mode="overwrite"
+)
+spark.stop()
+C. Run and verify
+spark-submit q11.py
+hdfs dfs -ls /lab11/output
+PROGRAM 12: PySpark with HDFS – Large Log File Processing
+Question: Upload a log file to HDFS, read it using PySpark, extract ERROR records, and save processed logs to HDFS.
+A. Create and upload log file
+cat > app.log <<'EOF'
+INFO Server started
+ERROR Database failed
+INFO User logged in
+ERROR Connection lost
+EOF
+hdfs dfs -mkdir -p /lab12
+hdfs dfs -put -f app.log /lab12/
+B. Program: q12.py
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.appName("LogProcessing").getOrCreate()
+df = spark.read.text("hdfs://localhost:9000/lab12/app.log")
+# Extract error messages
+errors = df.filter(df.value.contains("ERROR"))
+errors.show(truncate=False)
+errors.write.text(
+    "hdfs://localhost:9000/lab12/output",
+    mode="overwrite"
+)
+spark.stop()
+C. Run and verify
+spark-submit q12.py
+hdfs dfs -cat /lab12/output/*
+PROGRAM 13: PySpark with HDFS – Student Performance Analytics
+Question: Upload student data, read it using PySpark, count students in each grade, and save the result to HDFS.
+A. Create and upload CSV
+cat > performance.csv <<'EOF'
+name,grade
+Asha,A
+Ravi,B
+Meena,A
+Kiran,C
+John,B
+EOF
+hdfs dfs -mkdir -p /lab13
+hdfs dfs -put -f performance.csv /lab13/
+B. Program: q13.py
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.appName("StudentAnalytics").getOrCreate()
+df = spark.read.csv(
+    "hdfs://localhost:9000/lab13/performance.csv",
+    header=True, inferSchema=True
+)
+result = df.groupBy("grade").count()
+
+ PDF PAGE 9
+Page 9
+result.show()
+result.write.csv(
+    "hdfs://localhost:9000/lab13/output",
+    header=True, mode="overwrite"
+)
+spark.stop()
+C. Run and verify
+spark-submit q13.py
+hdfs dfs -ls /lab13/output
+PROGRAM 14: PySpark with HDFS – MapReduce Word Frequency
+Question: Read a text file from HDFS and use map and reduce operations to calculate word frequency.
+A. Create and upload text file
+echo "big data big spark" > input.txt
+hdfs dfs -mkdir -p /lab14
+hdfs dfs -put -f input.txt /lab14/
+B. Program: q14.py
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.appName("WordCount").getOrCreate()
+sc = spark.sparkContext
+rdd = sc.textFile("hdfs://localhost:9000/lab14/input.txt")
+words = rdd.flatMap(lambda line: line.split())
+pairs = words.map(lambda word: (word, 1))
+counts = pairs.reduceByKey(lambda a, b: a + b)
+print(counts.collect())
+counts.saveAsTextFile("hdfs://localhost:9000/lab14/output")
+spark.stop()
+C. Run and verify
+spark-submit q14.py
+hdfs dfs -cat /lab14/output/*
+Map = make (word, 1) pairs. Reduce = add counts for the same word.
+PROGRAM 15: PySpark with HDFS – MapReduce Matrix
+Multiplication
+Question: Read two matrices from HDFS, multiply them using mapping and reduction, and display the result.
+A. Create and upload matrix input
+cat > matrix.txt <<'EOF'
+A,0,0,1
+A,0,1,2
+A,1,0,3
+A,1,1,4
+B,0,0,5
+B,0,1,6
+B,1,0,7
+B,1,1,8
+EOF
+hdfs dfs -mkdir -p /lab15
+hdfs dfs -put -f matrix.txt /lab15/
+B. Program: q15.py
+from pyspark.sql import SparkSession
+spark = SparkSession.builder.appName("MatrixMultiply").getOrCreate()
+sc = spark.sparkContext
+lines = sc.textFile("hdfs://localhost:9000/lab15/matrix.txt")
+# Read matrix name, row, column and value
+data = lines.map(lambda x: x.split(",")) \
+
+ PDF PAGE 10
+Page 10
+    .map(lambda x: (x[0], int(x[1]), int(x[2]), int(x[3]))).collect()
+A = [(i, k, v) for m, i, k, v in data if m == "A"]
+B = [(k, j, v) for m, k, j, v in data if m == "B"]
+# Multiply matching elements and add them
+products = []
+for i, k, a in A:
+    for k2, j, b in B:
+        if k == k2:
+            products.append(((i, j), a * b))
+result = sc.parallelize(products).reduceByKey(lambda x, y: x + y)
+print(result.collect())
+result.saveAsTextFile("hdfs://localhost:9000/lab15/output")
+spark.stop()
+C. Run and verify
+spark-submit q15.py
+hdfs dfs -cat /lab15/output/*
+For the sample matrices, the result is [[19, 22], [43, 50]]. This is a small exam example; the input is read from HDFS and the final
+multiplication products are reduced using Spark.
+
