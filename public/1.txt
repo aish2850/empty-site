@@ -1,451 +1,1711 @@
+CYBER SECURITY LAB - SET 1
 
-PROGRAM 1: PySpark – CSV Data Processing
-Question: Read a customer CSV file, calculate statistics, count rows and unique values, update a value, and save the
-modified CSV.
-A. Create input file: customers.csv
-cat > customers.csv <<'EOF'
-id,name,age,salary,city
-1,Asha,22,25000,Mysore
-2,Ravi,25,30000,Bengaluru
-3,Meena,28,35000,Tumakuru
-4,Kiran,30,40000,Mysore
-EOF
-B. Program: q1.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-spark = SparkSession.builder.appName("CSV").getOrCreate()
-df = spark.read.csv("customers.csv", header=True, inferSchema=True)
-df.show()
-df.describe("age", "salary").show()
-print("Total rows:", df.count())
-print("Unique cities:", df.select("city").distinct().count())
-# Update age 22 to 23
-df = df.withColumn("age", when(col("age") == 22, 23).otherwise(col("age")))
-df.write.csv("output_csv", header=True, mode="overwrite")
-spark.stop()
-C. Run
-spark-submit q1.py
-Remember: read → show → describe → count → distinct → when → write.
-PROGRAM 2: PySpark – JSON Data Processing
-Question: Read JSON records, count them, insert a new record, update a record, and save the modified JSON.
-A. Create input file: users.json
-cat > users.json <<'EOF'
-{"id":1,"name":"Asha","age":22}
-{"id":2,"name":"Ravi","age":25}
-{"id":3,"name":"Meena","age":28}
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal (Ctrl+Alt+T)
+rm -r project              # Remove directory
+top                        # Running processes (press q to exit)
+lscpu                      # CPU information
+whoami                     # Current user
 
- PDF PAGE 3
-Page 3
-EOF
-B. Program: q2.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-spark = SparkSession.builder.appName("JSON").getOrCreate()
-df = spark.read.json("users.json")
-df.show()
-print("Total records:", df.count())
-# Insert one new record
-new = spark.createDataFrame([(4, "Kiran", 30)], ["id", "name", "age"])
-df = df.union(new)
-# Update age of user 2
-df = df.withColumn("age", when(col("id") == 2, 26).otherwise(col("age")))
-df.write.json("output_json", mode="overwrite")
-spark.stop()
-C. Run
-spark-submit q2.py
-JSON input has one JSON object per line. Remember: read → count → union → when → write.
-PROGRAM 3: PySpark – Text Processing and Word Frequency
-Question: Read a text file, remove punctuation, convert to lowercase, remove stopwords, tokenize and count word
-frequency.
-A. Create input file: text.txt
-cat > text.txt <<'EOF'
-Big Data is the future of technology.
-Spark and Python are useful for Big Data.
-The future is data.
-EOF
-B. Program: q3.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-from pyspark.ml.feature import StopWordsRemover
-spark = SparkSession.builder.appName("WordFrequency").getOrCreate()
-df = spark.read.text("text.txt")
-clean = df.select(
-    lower(regexp_replace(col("value"), "[^a-zA-Z ]", "")).alias("text")
-)
-words = clean.select(split(col("text"), " ").alias("words"))
-exploded = words.select(explode(col("words")).alias("word"))
-valid = exploded.filter(col("word") != "")
-remover = StopWordsRemover(inputCol="word", outputCol="filtered")
-# Remove stopwords using a one-word array per row
-arr = valid.select(array("word").alias("words"))
-no_stop = remover.transform(arr)
-final_words = no_stop.select(explode("filtered").alias("word"))
-final_words.groupBy("word").count().orderBy(desc("count")).show()
-spark.stop()
-The program uses Spark's built-in English stopword list. Remember: read → clean → lowercase → split → explode → remove
-stopwords → groupBy/count.
-C. Run
-spark-submit q3.py
-PROGRAM 4: PySpark – Column Selection and Array Processing
-Question: Read text lines into a DataFrame, select columns by name and expression, and retrieve the first array element.
-A. Create input file: lines.txt
+Q2. WIRESHARK - HTTP
+Where: Wireshark
+1. Select active interface -> Start capture.
+2. Visit the assigned websites -> Stop capture.
+3. Filter: http
+4. Select GET request/response; expand IPv4 and HTTP details.
+Sample PDF values:
+Machine IP: 192.168.1.10
+Destination IPs: 142.250.183.14 (Google), 13.107.42.14 (Microsoft)
+Method/version: GET, HTTP/1.1
+Status: 200 OK
+Last-Modified: Tue, 29 Sep 2026 09:14:32 GMT
+First two GET packets: 12, 18
+GET-to-response difference: 0.073315 s
+GET request count: 6
+First-to-last GET difference: 0.597129 s
+Server: Apache/2.4.57 (Ubuntu)
+Use your own capture values if they differ.
 
- PDF PAGE 4
-Page 4
-cat > lines.txt <<'EOF'
-Big Data analytics
-Spark is useful
-Python programming
-EOF
-B. Program: q4.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-spark = SparkSession.builder.appName("ColumnArray").getOrCreate()
-df = spark.read.text("lines.txt")
-df.show()
-# Select column by name
-df.select("value").show()
-# Transform using expression
-df.select(upper(col("value")).alias("UPPER_TEXT")).show()
-# Split line into an array and select first word
-arr = df.withColumn("words", split(col("value"), " "))
-arr.select(col("words")[0].alias("first_word")).show()
-spark.stop()
-C. Run
-spark-submit q4.py
-PROGRAM 5: PySpark – Column Transformation, Explode and
-Ordering
-Question: Read text, change case, split lines into words, explode each word into a row, and order the results.
-A. Create input file: words.txt
-cat > words.txt <<'EOF'
-Big Data Spark
-Python Spark
-Big Data Analytics
-EOF
-B. Program: q5.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-spark = SparkSession.builder.appName("ExplodeOrder").getOrCreate()
-df = spark.read.text("words.txt")
-# Convert text to lowercase
-df = df.select(lower(col("value")).alias("text"))
-# Split into words and create one row per word
-words = df.select(explode(split(col("text"), " ")).alias("word"))
-# Sort and display top 10 rows
-words.orderBy("word").show(10)
-spark.stop()
-C. Run
-spark-submit q5.py
-Remember: lower → split → explode → orderBy → show.
-PROGRAM 6: PySpark – Filtering Text Data
-Question: Filter text containing Big, demonstrate numeric count conditions, and find rows containing both Big and Data.
-A. Create input file: data.txt
-cat > data.txt <<'EOF'
-Big Data is useful
-Spark is Big
-Data analytics is growing
+Q3. NMAP
+Where: Terminal. Scan only instructor-assigned/authorised lab targets.
+nmap 192.168.225.1
+nmap 192.168.225.1-20
+nmap 192.168.225.1 192.168.225.2 192.168.225.3
+nmap -p 1-1000 192.168.225.1
 
- PDF PAGE 5
-Page 5
-Big Data Spark
-Python is easy
-EOF
-B. Program: q6.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-spark = SparkSession.builder.appName("Filtering").getOrCreate()
-df = spark.read.text("data.txt")
-# Rows containing Big
-df.filter(col("value").contains("Big")).show()
-# Create word count column
-df = df.withColumn("count", size(split(col("value"), " ")))
-# Count greater than 5
-df.filter(col("count") > 5).show()
-# Count between 3 and 10
-df.filter(col("count").between(3, 10)).show()
-# Rows containing both Big and Data
-df.filter(
-    col("value").contains("Big") & col("value").contains("Data")
-).show()
-spark.stop()
-C. Run
-spark-submit q6.py
-PROGRAM 7: PySpark – MySQL Data Filtering and Selection
-Question: Read customer data from MySQL, filter age greater than 30 and multiple conditions, select and rename
-columns, and write the result to MySQL.
-A. MySQL setup
-mysql -u root -p
-CREATE DATABASE testdb;
-USE testdb;
-CREATE TABLE users (
-  id INT,
-  name VARCHAR(30),
-  age INT,
-  salary DOUBLE,
-  dept VARCHAR(30)
-);
-INSERT INTO users VALUES
-(1,'Asha',25,25000,'CSE'),
-(2,'Ravi',35,40000,'ISE'),
-(3,'Meena',32,35000,'CSE'),
-(4,'Kiran',28,30000,'ECE');
-B. Program: q7.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-spark = SparkSession.builder.appName("MySQLFilter").getOrCreate()
-url = "jdbc:mysql://localhost:3306/testdb"
-prop = {"user":"root", "password":"password",
-        "driver":"com.mysql.cj.jdbc.Driver"}
-df = spark.read.jdbc(url, "users", properties=prop)
-df.filter(col("age") > 30).show()
-df.filter((col("age") > 30) & (col("dept") == "CSE")).show()
-result = df.select("id", "name", "age")
-result = result.withColumnRenamed("name", "customer_name")
-result.write.jdbc(url, "selected_users", mode="overwrite", properties=prop)
-spark.stop()
-C. Run
+Q4. HYDRA
+Where: Terminal; only against the provided local practice login service.
+hydra -l student -P passwords.txt -s 5000 -t 1 -f -o found.txt -vV 127.0.0.1 http-post-form "/login:username=^USER^&password=^PASS^:Invalid credentials"
+Sample PDF result: student / student123; 1 valid password found.
 
- PDF PAGE 6
-Page 6
-spark-submit --jars mysql-connector-j-8.3.0.jar q7.py
-Change password to your actual MySQL password. Keep the Connector/J JAR available in the current directory.
-PROGRAM 8: PySpark – MySQL Data Transformation and
-Aggregation
-Question: Read MySQL data, add and drop columns, sort by age, group records, calculate count and average age, and
-write results to MySQL.
-A. Program: q8.py
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import *
-spark = SparkSession.builder.appName("MySQLAggregate").getOrCreate()
-url = "jdbc:mysql://localhost:3306/testdb"
-prop = {"user":"root", "password":"password",
-        "driver":"com.mysql.cj.jdbc.Driver"}
-df = spark.read.jdbc(url, "users", properties=prop)
-# Add a new column
-df = df.withColumn("bonus", col("salary") * 0.10)
-# Drop unwanted column
-df = df.drop("bonus")
-# Sort by age
-df.orderBy("age").show()
-# Group by department and calculate count and average age
-result = df.groupBy("dept").agg(
-    count("*").alias("total"),
-    avg("age").alias("average_age")
-)
-result.show()
-result.write.jdbc(url, "dept_summary", mode="overwrite", properties=prop)
-spark.stop()
-B. Run
-spark-submit --jars mysql-connector-j-8.3.0.jar q8.py
-Remember: read JDBC → withColumn → drop → orderBy → groupBy/agg → write JDBC.
-PROGRAM 9: HDFS – Basic File and Directory Management
-Question: Create a directory, list, upload, read, delete, overwrite using -put -f, verify, and download a file.
-A. Start Hadoop
-start-dfs.sh
-jps
-Check that NameNode and DataNode are running.
-B. Create a local file
-echo "Hello HDFS" > file.txt
-C. HDFS commands
-# Create directory
-hdfs dfs -mkdir -p /lab9
-# List HDFS files
-hdfs dfs -ls /
-# Upload file
-hdfs dfs -put file.txt /lab9
-# Read file
-hdfs dfs -cat /lab9/file.txt
-# Remove file
-hdfs dfs -rm /lab9/file.txt
+Q5. BURP SUITE - REPEATER AND INTRUDER
+Where: Burp Suite; use the assigned lab website.
+Repeater:
+1. Intercept request (proxy 127.0.0.1:8080).
+2. Right-click -> Send to Repeater.
+3. Change a test parameter -> Send -> inspect response.
+Intruder:
+1. Right-click request -> Send to Intruder.
+2. Positions: mark test field.
+3. Payloads: load instructor-provided test values.
+4. Start only against authorised lab; compare response length/status.
 
- PDF PAGE 7
-Page 7
-# Upload again
-hdfs dfs -put file.txt /lab9
-# Overwrite existing file
-echo "Updated HDFS data" > file.txt
-hdfs dfs -put -f file.txt /lab9
-# Verify updated content
-hdfs dfs -cat /lab9/file.txt
-# Download file
-hdfs dfs -get /lab9/file.txt downloaded.txt
-PROGRAM 10: HDFS – File Transfer and Storage Management
-Question: Create a directory, upload and read a file, overwrite using copyFromLocal, download, rename the downloaded
-file, and check storage usage.
-A. Create local file
-echo "HDFS storage example" > data.txt
-B. Commands
-# Create directory
-hdfs dfs -mkdir -p /lab10
-# Upload file
-hdfs dfs -copyFromLocal data.txt /lab10
-# Read file
-hdfs dfs -cat /lab10/data.txt
-# Change local file and overwrite in HDFS
-echo "Updated storage example" > data.txt
-hdfs dfs -copyFromLocal -f data.txt /lab10
-# Download file
-hdfs dfs -copyToLocal /lab10/data.txt
-# Download and rename
-hdfs dfs -copyToLocal /lab10/data.txt renamed.txt
-# Check total and available storage
-hdfs dfs -df -h
-# Check directory/file size
-hdfs dfs -du -h /lab10
-PROGRAM 11: PySpark with HDFS – CSV Data Storage and
-Retrieval
-Question: Create a CSV file, upload it to HDFS, read it using PySpark, display it, write it back in overwrite mode, and
-verify.
-A. Create and upload CSV
-cat > students.csv <<'EOF'
-name,age,marks
-Asha,20,85
-Ravi,21,90
-Meena,20,88
-EOF
-hdfs dfs -mkdir -p /lab11
-hdfs dfs -put -f students.csv /lab11/
-B. Program: q11.py
-from pyspark.sql import SparkSession
-spark = SparkSession.builder.appName("HDFSCSV").getOrCreate()
-df = spark.read.csv(
-    "hdfs://localhost:9000/lab11/students.csv",
-    header=True, inferSchema=True
-)
-df.show()
+Q6. OPENSSL - DES ENCRYPTION/DECRYPTION
+Where: Terminal
+echo "Hello, this is a DES encryption example." > plain.txt
+cat plain.txt
+openssl enc -des-cbc -e -in plain.txt -out encrypted_des.bin -K 0123456789ABCDEF -iv 1234567890ABCDEF -provider legacy -provider default
+openssl enc -des-cbc -d -in encrypted_des.bin -out decrypted_des.txt -K 0123456789ABCDEF -iv 1234567890ABCDEF -provider legacy -provider default
+cat decrypted_des.txt
+Expected: Hello, this is a DES encryption example.
 
- PDF PAGE 8
-Page 8
-df.write.csv(
-    "hdfs://localhost:9000/lab11/output",
-    header=True, mode="overwrite"
-)
-spark.stop()
-C. Run and verify
-spark-submit q11.py
-hdfs dfs -ls /lab11/output
-PROGRAM 12: PySpark with HDFS – Large Log File Processing
-Question: Upload a log file to HDFS, read it using PySpark, extract ERROR records, and save processed logs to HDFS.
-A. Create and upload log file
-cat > app.log <<'EOF'
-INFO Server started
-ERROR Database failed
-INFO User logged in
-ERROR Connection lost
-EOF
-hdfs dfs -mkdir -p /lab12
-hdfs dfs -put -f app.log /lab12/
-B. Program: q12.py
-from pyspark.sql import SparkSession
-spark = SparkSession.builder.appName("LogProcessing").getOrCreate()
-df = spark.read.text("hdfs://localhost:9000/lab12/app.log")
-# Extract error messages
-errors = df.filter(df.value.contains("ERROR"))
-errors.show(truncate=False)
-errors.write.text(
-    "hdfs://localhost:9000/lab12/output",
-    mode="overwrite"
-)
-spark.stop()
-C. Run and verify
-spark-submit q12.py
-hdfs dfs -cat /lab12/output/*
-PROGRAM 13: PySpark with HDFS – Student Performance Analytics
-Question: Upload student data, read it using PySpark, count students in each grade, and save the result to HDFS.
-A. Create and upload CSV
-cat > performance.csv <<'EOF'
-name,grade
-Asha,A
-Ravi,B
-Meena,A
-Kiran,C
-John,B
-EOF
-hdfs dfs -mkdir -p /lab13
-hdfs dfs -put -f performance.csv /lab13/
-B. Program: q13.py
-from pyspark.sql import SparkSession
-spark = SparkSession.builder.appName("StudentAnalytics").getOrCreate()
-df = spark.read.csv(
-    "hdfs://localhost:9000/lab13/performance.csv",
-    header=True, inferSchema=True
-)
-result = df.groupBy("grade").count()
+Q7. DVWA - SQL INJECTION
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities -> SQL Injection.
+Use only your local DVWA lab.
+User ID 2: 2
+Retrieve records: 1' OR '1'='1' -- -
+Check columns:
+1' ORDER BY 1 -- -
+1' ORDER BY 2 -- -
+1' ORDER BY 3 -- -   (fails; 2 columns)
+Database: 1' UNION SELECT 1, database() #
+Expected database: dvwa
+Hash sample: 5f4dcc3b5aa765d61d8327deb882cf99 -> password (CrackStation)
 
- PDF PAGE 9
-Page 9
-result.show()
-result.write.csv(
-    "hdfs://localhost:9000/lab13/output",
-    header=True, mode="overwrite"
-)
-spark.stop()
-C. Run and verify
-spark-submit q13.py
-hdfs dfs -ls /lab13/output
-PROGRAM 14: PySpark with HDFS – MapReduce Word Frequency
-Question: Read a text file from HDFS and use map and reduce operations to calculate word frequency.
-A. Create and upload text file
-echo "big data big spark" > input.txt
-hdfs dfs -mkdir -p /lab14
-hdfs dfs -put -f input.txt /lab14/
-B. Program: q14.py
-from pyspark.sql import SparkSession
-spark = SparkSession.builder.appName("WordCount").getOrCreate()
-sc = spark.sparkContext
-rdd = sc.textFile("hdfs://localhost:9000/lab14/input.txt")
-words = rdd.flatMap(lambda line: line.split())
-pairs = words.map(lambda word: (word, 1))
-counts = pairs.reduceByKey(lambda a, b: a + b)
-print(counts.collect())
-counts.saveAsTextFile("hdfs://localhost:9000/lab14/output")
-spark.stop()
-C. Run and verify
-spark-submit q14.py
-hdfs dfs -cat /lab14/output/*
-Map = make (word, 1) pairs. Reduce = add counts for the same word.
-PROGRAM 15: PySpark with HDFS – MapReduce Matrix
-Multiplication
-Question: Read two matrices from HDFS, multiply them using mapping and reduction, and display the result.
-A. Create and upload matrix input
-cat > matrix.txt <<'EOF'
-A,0,0,1
-A,0,1,2
-A,1,0,3
-A,1,1,4
-B,0,0,5
-B,0,1,6
-B,1,0,7
-B,1,1,8
-EOF
-hdfs dfs -mkdir -p /lab15
-hdfs dfs -put -f matrix.txt /lab15/
-B. Program: q15.py
-from pyspark.sql import SparkSession
-spark = SparkSession.builder.appName("MatrixMultiply").getOrCreate()
-sc = spark.sparkContext
-lines = sc.textFile("hdfs://localhost:9000/lab15/matrix.txt")
-# Read matrix name, row, column and value
-data = lines.map(lambda x: x.split(",")) \
+Q8. CYBERCHEF - AES
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encrypt recipe:
+Operation AES Encrypt; Key (HEX): 00112233445566778899aabbccddeeff
+IV (HEX): 000102030405060708090a0b0c0d0e0f
+Mode CBC; Input Raw; Output Hex; input HELLO WORLD; click Bake.
+Decrypt: AES Decrypt; same key/IV/mode; input Hex; output Raw; paste ciphertext -> Bake.
+Expected plaintext: HELLO WORLD.
 
- PDF PAGE 10
-Page 10
-    .map(lambda x: (x[0], int(x[1]), int(x[2]), int(x[3]))).collect()
-A = [(i, k, v) for m, i, k, v in data if m == "A"]
-B = [(k, j, v) for m, k, j, v in data if m == "B"]
-# Multiply matching elements and add them
-products = []
-for i, k, a in A:
-    for k2, j, b in B:
-        if k == k2:
-            products.append(((i, j), a * b))
-result = sc.parallelize(products).reduceByKey(lambda x, y: x + y)
-print(result.collect())
-result.saveAsTextFile("hdfs://localhost:9000/lab15/output")
-spark.stop()
-C. Run and verify
-spark-submit q15.py
-hdfs dfs -cat /lab15/output/*
-For the sample matrices, the result is [[19, 22], [43, 50]]. This is a small exam example; the input is read from HDFS and the final
-multiplication products are reduced using Spark.
+Q9. RSA - C PROGRAM
+Where: C compiler (Code::Blocks/VS Code with GCC).
+1. Create rsa.c -> paste -> compile -> run.
+Compile: gcc rsa.c -o rsa
+Run: ./rsa
+
+#include <stdio.h>
+int main() {
+    int p=3, q=11, n=p*q;
+    int e=3, d=7, msg, cipher=1, decrypt=1;
+    printf("Enter message (number): ");
+    scanf("%d", &msg);
+    for(int i=0; i<e; i++) cipher=(cipher*msg)%n;
+    printf("Encrypted message: %d\\n", cipher);
+    for(int i=0; i<d; i++) decrypt=(decrypt*cipher)%n;
+    printf("Decrypted message: %d\\n", decrypt);
+    return 0;
+}
+
+Input: 4
+Expected: Encrypted message: 31; Decrypted message: 4
+Use a message number from 0 to 32 for this small demonstration.
+
+
+
+
+
+
+CYBER SECURITY LAB - SET 2
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+ip addr
+scp test.txt user@192.168.225.10:/home/user/
+sudo deluser labuser
+sudo <command>              # Run command as superuser
+
+Q2. WIRESHARK - DNS
+Where: Wireshark
+1. Select active interface -> Start capture.
+2. Visit a website -> Stop capture.
+3. Filter: dns
+4. Select query and response; expand Domain Name System and UDP.
+Sample PDF values:
+Transport: UDP
+Query destination port: 53
+Response source port: 53
+Query destination/local DNS IP: 192.168.1.1 (same)
+Query type: A; query answers: 0
+Response answers: 2
+Answer IPs: 142.250.183.14, 142.250.183.78
+OSI layer: Application (Layer 7)
+Use your capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+nmap -O 192.168.225.10
+nmap 192.168.225.0/24
+nmap -sS 192.168.225.10
+nmap -sU 192.168.225.10
+
+Q4. JOHN THE RIPPER
+Where: Terminal; use only instructor-provided lab account/hash files.
+1. Create the lab account as instructed: sudo adduser labuser
+2. Put the labuser entries from /etc/passwd and /etc/shadow into passwd.txt and shadow.txt.
+3. Combine:
+unshadow passwd.txt shadow.txt > unshadow.txt
+4. Run:
+john --wordlist=/usr/shared/wordlists/fastrack.txt --format=crypt unshadow.txt
+5. Show result:
+john --show unshadow.txt
+
+Q5. BURP SUITE - COMPARER AND DECODER
+Where: Burp Suite; use assigned lab website.
+Comparer:
+1. Right-click response -> Send to Comparer (do this for two responses).
+2. Open Comparer -> Words or Bytes -> inspect differences.
+Decoder:
+1. Open Decoder -> paste encoded text.
+2. Choose Decode as -> Base64 / URL / HTML.
+3. Encode as performs the reverse operation.
+
+Q6. DVWA - XSS, COMMAND INJECTION, FILE UPLOAD
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities.
+Reflected XSS: open XSS (Reflected), enter:
+<script>alert('XSS Test')</script>
+Expected: alert box.
+Command Injection: open Command Injection, enter benign test:
+127.0.0.1
+File Upload: upload a harmless test.txt file and observe the result. Explain that unsafe validation can allow dangerous file types. Do not upload executable shells.
+
+Q7. OPENSSL - AES-256-CBC
+Where: Terminal
+echo "Hello, this is an AES encryption example." > plain.txt
+cat plain.txt
+openssl enc -aes-256-cbc -e -pbkdf2 -in plain.txt -out encrypted_aes.bin
+# Enter a password when prompted.
+openssl enc -aes-256-cbc -d -pbkdf2 -in encrypted_aes.bin -out decrypted_aes.txt
+# Enter the same password.
+cat decrypted_aes.txt
+Expected: Hello, this is an AES encryption example.
+
+Q8. CYBERCHEF - DES
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encrypt: DES Encrypt; Key HEX 133457799BBCDFF1; IV HEX 0102030405060708; CBC; input Raw; output Hex; input HELLO WORLD -> Bake.
+Decrypt: DES Decrypt; same key/IV/CBC; input Hex; output Raw; paste ciphertext -> Bake.
+Expected: HELLO WORLD.
+
+Q9. DIFFIE-HELLMAN - C PROGRAM
+Where: C compiler. Create diffie.c, paste, compile and run.
+Compile: gcc diffie.c -o diffie
+Run: ./diffie
+
+#include <stdio.h>
+int main() {
+    int p=23, g=5, a=6, b=15;
+    int A=1, B=1, ka=1, kb=1;
+    for(int i=0; i<a; i++) A=(A*g)%p;
+    for(int i=0; i<b; i++) B=(B*g)%p;
+    for(int i=0; i<a; i++) ka=(ka*B)%p;
+    for(int i=0; i<b; i++) kb=(kb*A)%p;
+    printf("Alice's Public Key: %d\\n", A);
+    printf("Bob's Public Key: %d\\n", B);
+    printf("Alice's Shared Secret: %d\\n", ka);
+    printf("Bob's Shared Secret: %d\\n", kb);
+    return 0;
+}
+
+Expected: A=8, B=19, both shared secrets=2.
+
+
+
+
+
+
+
+CYBER SECURITY LAB - SET 3
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+tar -xvf archive.tar
+zip archive.zip file.txt
+unzip archive.zip
+exit
+chmod 755 test.sh
+sudo chown user test.txt
+
+Q2. WIRESHARK - TCP
+Where: Wireshark
+1. Select active interface -> Start capture.
+2. Generate TCP traffic by visiting a website -> Stop capture.
+3. Filter: tcp
+4. Find connection and inspect SYN, SYN-ACK, ACK packets.
+Sample PDF values:
+Client IP: 192.168.1.10; client port: 49152
+Destination: 142.250.183.14:80
+Handshake: SYN -> SYN, ACK -> ACK
+First SYN: 2.104521 s; third ACK: 2.106873 s
+Time: 0.002352 s = 2.352 ms
+SYN sequence number: 3478291652
+Use your own capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+nmap -A 192.168.225.10
+nmap -sn 192.168.225.0/24
+nmap -sV 192.168.225.10
+nmap -sU -sP -p 53 192.168.225.10
+(If -sP is unsupported, use -sn for host discovery.)
+
+Q4. BURP SUITE - REPEATER AND DECODER
+Where: Burp Suite; use assigned lab website.
+Repeater:
+1. Intercept request using proxy 127.0.0.1:8080.
+2. Right-click -> Send to Repeater.
+3. Edit test parameter -> Send -> inspect response.
+Decoder:
+1. Open Decoder -> paste text.
+2. Decode as Base64 / URL / HTML.
+3. Encode as reverses it.
+
+Q5. HYDRA
+Where: Terminal; only against provided local practice login service.
+hydra -l student -P passwords.txt -s 5000 -t 1 -f -o found.txt -vV 127.0.0.1 http-post-form "/login:username=^USER^&password=^PASS^:Invalid credentials"
+Sample PDF result: student / student123; 1 valid password found.
+
+Q6. DVWA - SQL INJECTION
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities -> SQL Injection.
+Use only local DVWA.
+Second user: 2
+Retrieve records: 1' OR '1'='1' -- -
+Column checks:
+1' ORDER BY 1 -- -
+1' ORDER BY 2 -- -
+1' ORDER BY 3 -- - (fails; 2 columns)
+Database: 1' UNION SELECT 1, database() #
+Expected database: dvwa
+PDF hash sample: 5f4dcc3b5aa765d61d8327deb882cf99 -> password (CrackStation).
+
+Q7. OPENSSL - RSA KEY GENERATION AND ENCRYPTION
+Where: Terminal
+openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
+openssl pkey -in private.pem -pubout -out public.pem
+echo "Hello, this is an RSA encryption example." > message.txt
+cat message.txt
+openssl pkeyutl -encrypt -pubin -inkey public.pem -in message.txt -out encrypted_rsa.bin -pkeyopt rsa_padding_mode:oaep
+
+Q8. CYBERCHEF - RC4
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encrypt: RC4; passphrase SecretKey; input format Latin1; output Latin1 (or Hex); input HELLO WORLD -> Bake.
+Decrypt: RC4 with same passphrase; input Hex if ciphertext is Hex, otherwise Latin1; output Latin1 -> Bake.
+Expected: HELLO WORLD.
+
+Q9. CAESAR CIPHER - C PROGRAM
+Where: C compiler. Create caesar.c, paste, compile and run.
+Compile: gcc caesar.c -o caesar
+Run: ./caesar
+
+#include <stdio.h>
+int main() {
+    char text[100];
+    int key;
+    printf("Enter message: ");
+    scanf("%99s", text);
+    printf("Enter key: ");
+    scanf("%d", &key);
+    key = ((key % 26) + 26) % 26;
+    for(int i=0; text[i]!='\\0'; i++) {
+        if(text[i]>='A' && text[i]<='Z')
+            text[i]=(text[i]-'A'+key)%26+'A';
+    }
+    printf("Encrypted message: %s\\n", text);
+    for(int i=0; text[i]!='\\0'; i++) {
+        if(text[i]>='A' && text[i]<='Z')
+            text[i]=(text[i]-'A'-key+26)%26+'A';
+    }
+    printf("Decrypted message: %s\\n", text);
+    return 0;
+}
+
+Input: HELLO; key: 3
+Expected encrypted: KHOOR
+Expected decrypted: HELLO
+
+
+
+
+
+CYBER SECURITY LAB - SET 4
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+chmod 755 test.sh
+sudo chown user test.txt
+kill 1234
+kill -9 1234
+ping 192.168.225.10
+traceroute 192.168.225.10
+(Replace sample PID/IP with assigned lab values.)
+
+Q2. WIRESHARK - HTTP
+Where: Wireshark
+1. Start capture on active interface.
+2. Visit assigned websites -> Stop capture.
+3. Filter: http
+4. Inspect GET requests/responses, IPv4 and HTTP headers.
+Sample PDF values:
+Machine IP: 192.168.1.10
+Destination IPs: 142.250.183.14 (Google), 151.101.1.69 (Cloudflare)
+Method/version: GET, HTTP/1.1
+Status: 200 OK
+Last-Modified: Tue, 29 Sep 2026 09:14:32 GMT
+First two GET packets: 12, 18
+GET-to-response: 0.073315 s
+GET count: 6
+First-to-last GET: 0.597129 s
+Server: Apache/2.4.57 (Ubuntu)
+Use your own capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+sudo nmap -sX 192.168.225.10
+sudo nmap -sF 192.168.225.10
+nmap -b 192.168.225.10
+nmap -sn 192.168.225.0/24
+
+Q4. HYDRA
+Where: Terminal; only against provided local practice login service.
+hydra -l student -P passwords.txt -s 5000 -t 1 -f -o found.txt -vV 127.0.0.1 http-post-form "/login:username=^USER^&password=^PASS^:Invalid credentials"
+Sample PDF result: student / student123; 1 valid password found.
+
+Q5. BURP SUITE - COMPARER AND INTRUDER
+Where: Burp Suite; assigned lab website.
+Comparer:
+1. Send two responses to Comparer.
+2. Open Comparer -> Words or Bytes.
+3. Review highlighted differences.
+Intruder:
+1. Send request to Intruder.
+2. Positions: mark test field.
+3. Payloads: load instructor-provided test values.
+4. Run only against authorised lab; compare response length/status.
+
+Q6. DVWA - XSS, COMMAND INJECTION, FILE UPLOAD
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities.
+Reflected XSS: XSS (Reflected) input:
+<script>alert('XSS Test')</script>
+Expected: alert box.
+Command Injection: enter benign test 127.0.0.1 in the local lab.
+File Upload: upload harmless test.txt and observe acceptance. Explain the risk of weak file-type/content validation. Do not upload executable shells.
+
+Q7. OPENSSL - HASHES
+Where: Terminal
+echo -n "Hello World" > message.txt
+cat message.txt
+openssl dgst -md5 message.txt
+Expected MD5: b10a8db164e0754105b7a99be72e3fe5
+openssl dgst -sha1 message.txt
+Expected SHA-1: 0a4d55a8d778e5022fab701977c5d840bbc486d0
+openssl dgst -sha256 message.txt
+
+Q8. CYBERCHEF - CAESAR CIPHER
+Where: Browser -> https://gchq.github.io/CyberChef/
+Encryption: use ROT13 operation, amount 3, input HELLO -> Bake -> KHOOR.
+Decryption: amount -3, input KHOOR -> Bake -> HELLO.
+
+Q9. RSA - C PROGRAM
+Where: C compiler. Create rsa.c, paste, compile and run.
+Compile: gcc rsa.c -o rsa
+Run: ./rsa
+
+#include <stdio.h>
+int main() {
+    int p=3, q=11, n=p*q;
+    int e=3, d=7, msg, cipher=1, decrypt=1;
+    printf("Enter message (number): ");
+    scanf("%d", &msg);
+    for(int i=0; i<e; i++) cipher=(cipher*msg)%n;
+    printf("Encrypted message: %d\\n", cipher);
+    for(int i=0; i<d; i++) decrypt=(decrypt*cipher)%n;
+    printf("Decrypted message: %d\\n", decrypt);
+    return 0;
+}
+
+Input: 4
+Expected encrypted: 31
+Expected decrypted: 4
+
+
+
+
+
+CYBER SECURITY LAB - SET 5
+
+Q1. LINUX COMMANDS
+Where: Kali/Ubuntu Terminal
+ip addr
+who
+exit
+ping 192.168.225.10
+
+Q2. WIRESHARK - DNS
+Where: Wireshark
+1. Start capture on active interface.
+2. Visit a website -> Stop capture.
+3. Filter: dns
+4. Inspect DNS query/response and UDP details.
+Sample PDF values:
+Transport: UDP
+Query destination port: 53
+Response source port: 53
+Query destination/local DNS IP: 192.168.1.1 (same)
+Query type: A; query answers: 0
+Response answers: 2
+Answer IPs: 142.250.183.14, 142.250.183.78
+OSI layer: Application (Layer 7)
+Use your own capture values if different.
+
+Q3. NMAP
+Where: Terminal; authorised lab targets only.
+nmap 192.168.225.1-20
+sudo nmap -sS 192.168.225.10
+nmap -sV 192.168.225.10
+nmap -p 1-1000 192.168.225.1
+
+Q4. JOHN THE RIPPER
+Where: Terminal; instructor-provided lab account/hash files only.
+sudo adduser labuser
+# Copy labuser entry from /etc/passwd -> passwd.txt
+# Copy labuser entry from /etc/shadow -> shadow.txt
+unshadow passwd.txt shadow.txt > unshadow.txt
+john --wordlist=/usr/shared/wordlists/fastrack.txt --format=crypt unshadow.txt
+john --show unshadow.txt
+
+Q5. BURP SUITE - COMPARER AND INTRUDER
+Where: Burp Suite; assigned lab website.
+Comparer:
+1. Send two responses to Comparer.
+2. Open Comparer -> Words or Bytes.
+3. Review highlighted differences.
+Intruder:
+1. Send request to Intruder.
+2. Positions: mark test field.
+3. Payloads: load instructor-provided test values.
+4. Run only against authorised lab; compare response length/status.
+
+Q6. DVWA - XSS, COMMAND INJECTION, FILE UPLOAD
+Where: Browser -> http://localhost/dvwa -> login -> Vulnerabilities.
+Reflected XSS: XSS (Reflected), enter:
+<script>alert('XSS Test')</script>
+Expected: alert box.
+Command Injection: enter benign local test 127.0.0.1.
+File Upload: upload harmless test.txt and observe acceptance. Explain weak validation risk; do not upload executable shells.
+
+Q7. OPENSSL - RSA KEY GENERATION/ENCRYPTION
+Where: Terminal
+openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
+openssl pkey -in private.pem -pubout -out public.pem
+echo "Hello, this is an RSA encryption example." > message.txt
+cat message.txt
+openssl pkeyutl -encrypt -pubin -inkey public.pem -in message.txt -out encrypted_rsa.bin -pkeyopt rsa_padding_mode:oaep
+
+Q8. CYBERCHEF - SHA-256
+Where: Browser -> https://gchq.github.io/CyberChef/
+Operation: SHA2; Size 256; Rounds 64; input HELLO WORLD -> Bake.
+Expected 64-character hex digest:
+787ec76dcafd20c1908eb0936a12f91edd105ab5cd7ecc2b1ae2032648345dff
+
+Q9. DIFFIE-HELLMAN - C PROGRAM
+Where: C compiler. Create diffie.c, paste, compile and run.
+Compile: gcc diffie.c -o diffie
+Run: ./diffie
+
+#include <stdio.h>
+int main() {
+    int p=23, g=5, a=6, b=15;
+    int A=1, B=1, ka=1, kb=1;
+    for(int i=0; i<a; i++) A=(A*g)%p;
+    for(int i=0; i<b; i++) B=(B*g)%p;
+    for(int i=0; i<a; i++) ka=(ka*B)%p;
+    for(int i=0; i<b; i++) kb=(kb*A)%p;
+    printf("Alice's Public Key: %d\\n", A);
+    printf("Bob's Public Key: %d\\n", B);
+    printf("Alice's Shared Secret: %d\\n", ka);
+    printf("Bob's Shared Secret: %d\\n", kb);
+    return 0;
+}
+
+Expected: A=8, B=19, both shared secrets=2.
+
+
+
+
+
+
+CYBER SECURITY PRACTICALS – SET-WISE ANSWER BOOK
+Siddaganga Institute of Technology | S7CSI03 / S7CSI01
+Based on the uploaded Sets 1–5 question paper and Cyber Security Complete Lab Manual.
+
+IMPORTANT
+1. Run Nmap, Hydra, Burp Intruder and DVWA tests only on localhost, your own isolated lab VM, DVWA, or a target for which you have written permission.
+2. Wireshark packet numbers, IP addresses, timestamps, HTTP status, DNS answers, server banner and scan results depend on the actual lab. Do not copy invented values. This answer book explains exactly where to find and record them.
+3. Use lab-generated accounts and hashes only. Do not use real credentials or upload personal/production password hashes to public cracking sites.
+4. Commands below assume a Linux lab VM unless mentioned otherwise. Replace example usernames, paths and IP addresses with your own lab values.
+
+============================================================
+SET 1
+============================================================
+
+1. LINUX COMMANDS
+
+a) Remove directory recursively
+   rm -r directory_name
+   Removes the directory and its contents recursively. Use rm -ri directory_name for confirmation prompts.
+
+b) Show running processes
+   ps aux
+   Displays running processes, users, CPU and memory information.
+   Alternative: top (interactive live process monitor).
+
+c) CPU information
+   lscpu
+   Displays CPU architecture, model, cores and related information.
+   Alternative: cat /proc/cpuinfo
+
+d) Current user
+   whoami
+   Prints the current effective username.
+
+2. WIRESHARK – HTTP ANALYSIS
+
+Procedure:
+1. Open Wireshark and select the active Wi-Fi/Ethernet interface.
+2. Start capture.
+3. Generate HTTP traffic using an instructor-provided HTTP site or a local server:
+      python3 -m http.server 8000
+   In another terminal:
+      curl -v http://127.0.0.1:8000/
+4. Stop capture and apply display filter:
+      http
+   Useful filters:
+      http.request
+      http.request.method == "GET"
+      http.response
+      tcp.port == 80
+
+Answers / how to obtain each value:
+a) Machine IP and two destination IPs/domain names:
+   Select an outgoing HTTP request. Expand Internet Protocol Version 4/6.
+   Source = client/machine IP; Destination = server IP.
+   Find at least two destination IPs in the packet list. To identify domains, inspect DNS queries/responses or use Statistics > Resolved Addresses. Record the actual IP-to-domain mapping from your capture.
+
+b) HTTP request method and version:
+   Select an HTTP request > expand Hypertext Transfer Protocol.
+   Read Request Method (GET/POST etc.) and HTTP version (commonly HTTP/1.1).
+
+c) Server status code:
+   Select the matching HTTP response. Expand HTTP and read Status Code (for example, 200 OK or 404 Not Found). Record the observed code.
+
+d) Last modified time:
+   Select the HTTP response and inspect response headers for Last-Modified.
+   If the header is absent, write: "Last-Modified header not present in captured response."
+
+e) First two GET packet numbers:
+   Apply:
+      http.request.method == "GET"
+   Read the first two values in the No. column. Record these packet numbers from your capture.
+
+f) Time from first GET to first response:
+   Note the Time value of the first GET and its matching response. Subtract:
+      response time - request time = delay in seconds
+   Convert seconds to milliseconds by multiplying by 1000 if required.
+
+g) Total GET requests:
+   Apply http.request.method == "GET" and count the displayed request packets. Ensure one request is counted per packet.
+
+h) Time between first and last GET:
+   Subtract the Time value of the first GET from the Time value of the last GET.
+
+i) Server software:
+   Select the response and inspect the Server: HTTP response header. If absent, report that the header is not present.
+
+Record actual values:
+Client IP: ____________________
+Destination IP 1 / domain: ____________________
+Destination IP 2 / domain: ____________________
+Method / HTTP version: ____________________
+Status code: ____________________
+Last-Modified: ____________________
+First two GET packet numbers: __________ / __________
+First GET-to-response delay: ____________________
+Total GET requests: ____________________
+First-to-last GET interval: ____________________
+Server software: ____________________
+
+3. NMAP
+
+Use localhost or your instructor-approved isolated target. Find the lab IP using ip addr / hostname -I.
+
+a) Basic scan of a target:
+      nmap 127.0.0.1
+
+b) Scan a range of IPs:
+      nmap 192.0.2.10-20
+   192.0.2.0/24 is a documentation-only example range. Replace it with the exact approved lab range.
+
+c) Scan multiple targets:
+      nmap 127.0.0.10 127.0.0.1
+
+d) Scan ports 1 to 1000:
+      nmap -p 1-1000 127.0.0.1
+
+Interpretation:
+- open: an application is accepting connections on the port.
+- closed: host responded, but no application is listening.
+- filtered: filtering prevents Nmap from determining whether the port is open.
+- SERVICE: Nmap's service-name identification; use -sV for version probing.
+
+4. HYDRA – PASSWORD AUDIT ON A LOCAL TEST SERVICE
+
+Hydra performs online candidate-password testing against a permitted login service. Use a disposable local account on your own VM.
+
+Create a small candidate list:
+   mkdir -p ~/cyber-lab
+   cd ~/cyber-lab
+   printf 'wrongpass\nLabPass123!\n' > passwords.txt
+
+Create/configure a local test account named labuser with the test password LabPass123! and ensure SSH is enabled on the disposable VM. Then run only against localhost:
+   hydra -l labuser -P passwords.txt ssh://127.0.0.1
+
+Representative result (your output may differ):
+   [22][ssh] host: 127.0.0.1   login: labuser   password: LabPass123!
+
+If it fails, check that SSH is running, password authentication is enabled for the disposable VM, the username/password are correct and the target port is reachable. Do not weaken a shared machine.
+
+5. BURP SUITE – REPEATER AND INTRUDER
+
+Initial setup:
+1. Start Burp Suite Community Edition.
+2. Confirm Proxy listener is running at 127.0.0.1:8080.
+3. Use Burp's built-in browser or configure a dedicated lab browser to use this proxy.
+4. Open your local DVWA URL and log in.
+5. Proxy > HTTP history displays requests and responses.
+
+a) Repeater:
+1. Select a request to your own DVWA page in Proxy > HTTP history.
+2. Right-click > Send to Repeater.
+3. Open Repeater and inspect method, URL, headers and body.
+4. Change one harmless parameter, such as a search value.
+5. Click Send and compare status code, response body and length.
+Purpose: manually resend and modify an HTTP request to study application behavior.
+
+b) Intruder:
+1. Send a harmless local DVWA request to Intruder.
+2. In Positions, clear automatic markers and mark only a harmless parameter value, e.g. q=§test§.
+3. Select Sniper attack type.
+4. In Payloads, choose Simple list and add benign values: test, hello, 123.
+5. Start the attack and compare status, response length and content.
+Purpose: automate controlled parameter variations. Do not brute-force accounts or overload shared services.
+
+6. OPENSSL – DES ENCRYPTION AND DECRYPTION
+
+DES is obsolete and weak. Use it only for this academic demonstration, never to protect real data.
+
+Create plaintext:
+   mkdir -p ~/cyber-lab/crypto
+   cd ~/cyber-lab/crypto
+   printf 'This is a Cyber Security lab plaintext file.\n' > plain.txt
+   cat plain.txt
+
+Check OpenSSL:
+   openssl version
+
+OpenSSL 3.x command (legacy provider may be needed):
+   openssl enc -des-cbc -provider default -provider legacy -salt -pbkdf2 -in plain.txt -out encrypted_des.bin
+
+Decrypt with the same options and passphrase:
+   openssl enc -d -des-cbc -provider default -provider legacy -pbkdf2 -in encrypted_des.bin -out decrypted_des.txt
+
+Verify:
+   cat decrypted_des.txt
+   cmp -s plain.txt decrypted_des.txt && echo "MATCH: files are identical" || echo "MISMATCH"
+
+If DES is reported as unsupported, the installation may not have the legacy provider. Use the instructor's lab VM/build with DES support; do not silently change the requested algorithm.
+
+7. DVWA – SQL INJECTION
+
+Setup:
+1. Start local web server and database services in the isolated lab VM.
+2. Open the instructor-provided local DVWA URL and log in.
+3. If fresh, open DVWA Setup and choose Create / Reset Database.
+4. Open DVWA Security and set Low for the introductory demonstration unless instructed otherwise.
+5. Open SQL Injection. The exact input format depends on DVWA version and query implementation.
+
+Tasks (use only the local DVWA SQL Injection field):
+
+a) Fetch details of second user:
+   Enter:
+      2
+   This selects the row with ID 2 in the usual DVWA example. The exact displayed details depend on the local database.
+
+b) Retrieve all records:
+   Illustrative low-security string-input payload:
+      1' OR '1'='1' #
+   A true condition may cause multiple rows to be displayed.
+
+c) Determine number of columns:
+   Try one at a time:
+      1' ORDER BY 1 #
+      1' ORDER BY 2 #
+      1' ORDER BY 3 #
+      1' ORDER BY 4 #
+   The highest valid index indicates the number of selected columns; the first invalid index produces an error or changed response. Adjust quoting to match the actual captured request if the page uses a numeric input.
+
+d) Find current database name:
+   Illustrative payload when two compatible output columns are available:
+      1' UNION SELECT database(), user() #
+   database() returns the current schema/database name; user() returns the database account.
+
+e) Retrieve usernames and password hashes:
+   Illustrative payload when the table and output columns match:
+      1' UNION SELECT user, password FROM users #
+   UNION SELECT must return the same number of columns as the original query and compatible data types. Use NULL placeholders if required by the local query structure.
+
+f) Identify one hash using CrackStation:
+   Copy only a disposable DVWA training hash into the hash input field on CrackStation. A password is shown only if the hash is supported and exists in its lookup database. Hashing is one-way; CrackStation is performing a lookup, not decrypting the hash. Do not upload real password hashes.
+
+Note: Some DVWA pages use integer/unquoted parameters. If quoted examples fail, inspect the request and local page behavior rather than randomly changing payloads.
+
+8. CYBERCHEF – AES
+
+1. Open CyberChef (official site or instructor-provided offline copy).
+2. Enter plaintext: Hello Cyber Security
+3. Add AES Encrypt to the Recipe pane.
+4. Select AES-128 and CBC mode.
+5. Example 16-byte key (hex):
+      000102030405060708090a0b0c0d0e0f
+6. Example 16-byte IV (hex):
+      000102030405060708090a0b0c0d0e0f
+7. Observe ciphertext in Output.
+8. To verify, use AES Decrypt with exactly the same key, IV, mode and padding. Output should return:
+      Hello Cyber Security
+If the input is ordinary text, do not add From Hex. Keep keys and IVs strictly for the lab demonstration.
+
+9. RSA ALGORITHM – ENCRYPTION AND DECRYPTION (C++)
+
+Theory:
+Choose primes p and q. Calculate n=p*q and phi=(p-1)(q-1). Choose e relatively prime to phi. Find d such that e*d mod phi = 1.
+Public key = (e,n); private key = (d,n).
+Encryption: C = M^e mod n.
+Decryption: M = C^d mod n.
+
+Program:
+#include <iostream>
+using namespace std;
+long long powerMod(long long base, long long exp, long long mod) {
+    long long result = 1;
+    base %= mod;
+    while (exp > 0) {
+        if (exp & 1) result = (result * base) % mod;
+        base = (base * base) % mod;
+        exp >>= 1;
+    }
+    return result;
+}
+long long gcdValue(long long a, long long b) {
+    while (b) {
+        long long t = b;
+        b = a % b;
+        a = t;
+    }
+    return a;
+}
+int main() {
+    long long p = 61, q = 53;
+    long long n = p * q;
+    long long phi = (p - 1) * (q - 1);
+    long long e = 17, d = 2753;
+    if (gcdValue(e, phi) != 1) {
+        cout << "Invalid public exponent";
+        return 0;
+    }
+    long long message;
+    cout << "Enter numeric message (0 to " << n - 1 << "): ";
+    cin >> message;
+    if (message < 0 || message >= n) {
+        cout << "Message must be in range";
+        return 0;
+    }
+    long long cipher = powerMod(message, e, n);
+    long long decrypted = powerMod(cipher, d, n);
+    cout << "Public key: (" << e << ", " << n << ")" << endl;
+    cout << "Private key: (" << d << ", " << n << ")" << endl;
+    cout << "Encrypted: " << cipher << endl;
+    cout << "Decrypted: " << decrypted << endl;
+}
+
+Compile and run:
+   g++ rsa.cpp -o rsa && ./rsa
+
+Sample input: 65
+Sample output:
+   Public key: (17, 3233)
+   Private key: (2753, 3233)
+   Encrypted: 2790
+   Decrypted: 65
+
+This is a small educational example only, not secure production RSA.
+
+============================================================
+SET 2
+============================================================
+
+1. LINUX COMMANDS
+
+a) Display IP information:
+   ip addr show
+   Alternative: ip a
+
+b) Secure-copy files:
+   Local file to remote:
+      scp file.txt user@192.0.2.20:/home/user/
+   Remote file to local current directory:
+      scp user@192.0.2.20:/home/user/file.txt .
+   Replace the example address and username with your approved lab values.
+
+c) Delete a user:
+   sudo userdel username
+   To also remove the user's home directory:
+      sudo userdel -r username
+   Check the username carefully before running.
+
+d) Run command as superuser:
+   sudo command
+   Example:
+      sudo apt update
+
+2. WIRESHARK – DNS ANALYSIS
+
+Procedure:
+1. Start Wireshark capture on the active interface.
+2. Generate a DNS lookup:
+      nslookup example.com
+   or:
+      dig example.com
+3. Apply display filter:
+      dns
+4. Find the Standard query and matching Standard query response.
+5. Expand UDP/TCP and Domain Name System > Queries / Answers.
+
+a) UDP or TCP?
+   Ordinary DNS queries commonly use UDP port 53. TCP port 53 is also used in certain cases, such as zone transfers or responses requiring TCP. Report the transport shown in your capture.
+
+b) Destination port of query / source port of response:
+   Usually the query destination port is 53 and the response source port is 53. Confirm under the UDP/TCP header.
+
+c) Destination IP of query and local DNS server:
+   Read Destination in the IP header of the DNS query. On Windows, run:
+      ipconfig /all
+   On Linux, run:
+      resolvectl status
+      cat /etc/resolv.conf
+   Compare the DNS query destination with the configured resolver. They may differ if a VPN, router, proxy resolver or local stub resolver is used.
+
+d) Query type and answers in query:
+   Expand Domain Name System > Queries. Read the Type (A, AAAA, MX etc.). A normal query usually contains zero answers because it is asking for records.
+
+e) Response answer count and contents:
+   Select the matching response > Domain Name System > Answers. Record the Answers count and each record's name, type, TTL and data. An A record contains an IPv4 address; an AAAA record contains an IPv6 address.
+
+f) OSI layer:
+   DNS is an Application Layer protocol (Layer 7). It uses UDP or TCP at the transport layer.
+
+Record:
+Transport: __________
+Query destination port: __________
+Response source port: __________
+Query destination IP: __________
+Configured DNS server: __________
+Same / different: __________
+Query name and type: __________
+Query answer count: __________
+Response answer count: __________
+Answer record details: __________
+OSI layer: Application Layer (Layer 7)
+
+3. NMAP
+
+a) Detect operating system:
+      sudo nmap -O 127.0.0.1
+
+b) Scan a network (host discovery):
+      nmap -sn 127.0.0.0/8
+   In an actual lab, use only the small subnet assigned by your instructor. Do not scan an unknown network.
+
+c) SYN scan (stealth / half-open):
+      sudo nmap -sS 127.0.0.1
+
+d) UDP scan:
+      sudo nmap -sU 127.0.0.1
+
+Meaning:
+- -O attempts OS fingerprinting.
+- -sn performs host discovery without a port scan.
+- -sS performs a TCP SYN scan.
+- -sU scans UDP ports. UDP results may show open|filtered when no response is received.
+
+4. JOHN THE RIPPER – OFFLINE HASH AUDIT
+
+John audits stored password hashes offline. Use a hash generated from a lab-only password.
+
+Generate SHA-512-crypt hash (on systems with Python crypt module):
+   python3 - <<'PY'
+import crypt
+print(crypt.crypt("LabPass123!", crypt.mksalt(crypt.METHOD_SHA512)))
+PY
+
+Alternative on a disposable Linux VM:
+   mkpasswd --method=sha-512 'LabPass123!'
+
+Copy the complete generated hash and create a username:hash file:
+   echo 'labuser:$6$REPLACE_WITH_GENERATED_HASH' > hashes.txt
+
+Replace the placeholder with the complete hash; do not leave the placeholder text.
+Run John:
+   john --format=sha512crypt hashes.txt
+Show result:
+   john --show --format=sha512crypt hashes.txt
+
+Representative output:
+   labuser:LabPass123!:...
+   1 password hash cracked, 0 left
+
+If "No password hashes loaded" appears, check the complete hash, username:hash format and selected format.
+Hydra vs John: Hydra tests candidate passwords online against a live service; John tests stored hashes offline.
+
+5. BURP SUITE – COMPARER AND DECODER
+
+Initial setup: Start Burp, ensure proxy listener 127.0.0.1:8080 is running, use Burp browser or configured lab browser, log in to local DVWA and capture requests in Proxy > HTTP history.
+
+a) Comparer:
+1. Capture two related requests/responses, such as the same local DVWA page with two harmless search values.
+2. Send/select both items for Comparer (right-click an item and use the Comparer option, or load from file/paste).
+3. Open Comparer and load the first and second items.
+4. Choose Words or Bytes comparison.
+5. Inspect highlighted differences in headers, tokens, status text or response body.
+Purpose: identify differences between two pieces of data. A difference alone does not prove a vulnerability.
+
+b) Decoder:
+1. Open Decoder.
+2. Enter Base64:
+      SGVsbG8gV29ybGQ=
+3. Choose Decode as > Base64. Result:
+      Hello World
+4. Enter Hello World and choose Encode as > Base64 to reverse it.
+5. URL decoding example:
+      Hello%20World
+   Decode as URL to obtain:
+      Hello World
+Encoding is not encryption.
+
+6. DVWA – REFLECTED XSS, COMMAND INJECTION AND FILE UPLOAD
+
+Use local isolated DVWA only. Start local web/database services, log in, create/reset database if necessary and set DVWA Security to Low unless instructed otherwise.
+
+a) Reflected XSS:
+1. Open XSS (Reflected).
+2. Enter harmless proof-of-execution input:
+      <script>alert('XSS test')</script>
+3. Submit. If the input is reflected unsafely, a browser alert displays "XSS test".
+4. Record the result and security level.
+Meaning: untrusted request data is returned in a page without proper output encoding.
+Defence: context-aware output encoding, safe templating and Content Security Policy as defence-in-depth.
+
+b) Command Injection:
+1. Open Command Injection.
+2. First enter:
+      127.0.0.1
+3. Then, in the isolated DVWA field, enter:
+      127.0.0.1; whoami
+   Another harmless example:
+      127.0.0.1 && pwd
+4. Compare the output. If vulnerable, output from whoami or pwd may appear after the ping result.
+Expected OS username varies (for example, www-data on some Linux installations).
+Do not run destructive commands or access private files.
+Defence: avoid shell invocation, use safe APIs and fixed allow-lists, and pass arguments separately.
+
+c) File Upload:
+1. Create harmless file:
+      lab-note.txt
+   Content: DVWA file upload test
+2. Open File Upload, select the text file and click Upload.
+3. Record success/failure message and displayed upload path.
+4. If instructed, compare with a harmless image file.
+5. Verify uploaded content is not executable and remove it after the exercise.
+Defence: allow-list file types, inspect file signatures, generate server-side names, store outside web root, disable execution and enforce size/access controls.
+
+7. OPENSSL – AES ENCRYPTION AND DECRYPTION
+
+Create plaintext:
+   mkdir -p ~/cyber-lab/crypto
+   cd ~/cyber-lab/crypto
+   printf 'This is a Cyber Security lab plaintext file.\n' > plain.txt
+   cat plain.txt
+
+Encrypt using AES-256-CBC:
+   openssl enc -aes-256-cbc -salt -pbkdf2 -in plain.txt -out encrypted_aes.bin
+
+Decrypt using the same passphrase:
+   openssl enc -d -aes-256-cbc -pbkdf2 -in encrypted_aes.bin -out decrypted_aes.txt
+
+Verify:
+   cat decrypted_aes.txt
+   cmp -s plain.txt decrypted_aes.txt && echo "MATCH: files are identical" || echo "MISMATCH"
+
+The encrypted file is binary and may look unreadable in a text editor. Use the same cipher, KDF options and passphrase during decryption.
+
+8. CYBERCHEF – DES
+
+1. Open CyberChef.
+2. Enter a harmless sample plaintext such as:
+      Hello Cyber Security
+3. Add DES Encrypt to Recipe.
+4. Select a lab-only key of the required DES key size (64 bits including parity) and a mode such as CBC; supply an 8-byte IV if CBC requires it.
+5. Observe ciphertext in Output.
+6. Add/use DES Decrypt with exactly the same key, IV, mode and padding. The output should reproduce the original text.
+DES is obsolete and must only be demonstrated in the lab.
+
+9. DIFFIE–HELLMAN ALGORITHM – SHARED KEY GENERATION
+
+Theory:
+Public values are prime p and generator g.
+Alice chooses private a and calculates A = g^a mod p.
+Bob chooses private b and calculates B = g^b mod p.
+Alice calculates K = B^a mod p.
+Bob calculates K = A^b mod p.
+Both obtain the same shared key.
+
+C++ program:
+#include <iostream>
+using namespace std;
+long long powerMod(long long base, long long exp, long long mod) {
+    long long result = 1;
+    base %= mod;
+    while (exp > 0) {
+        if (exp & 1) result = (result * base) % mod;
+        base = (base * base) % mod;
+        exp >>= 1;
+    }
+    return result;
+}
+int main() {
+    long long p = 23, g = 5;
+    long long a = 6, b = 15;
+    long long A = powerMod(g, a, p);
+    long long B = powerMod(g, b, p);
+    long long keyA = powerMod(B, a, p);
+    long long keyB = powerMod(A, b, p);
+    cout << "Public values: p = " << p << ", g = " << g << endl;
+    cout << "Alice public value: " << A << endl;
+    cout << "Bob public value: " << B << endl;
+    cout << "Alice shared key: " << keyA << endl;
+    cout << "Bob shared key: " << keyB << endl;
+}
+
+Compile:
+   g++ diffie_hellman.cpp -o dh && ./dh
+
+Sample output:
+   Public values: p = 23, g = 5
+   Alice public value: 8
+   Bob public value: 19
+   Alice shared key: 2
+   Bob shared key: 2
+
+Both parties obtain 2. Small values are for classroom arithmetic only.
+
+============================================================
+SET 3
+============================================================
+
+1. LINUX COMMANDS
+
+a) Extract tar archive:
+   tar -xvf archive.tar
+
+b) Zip files:
+   zip files.zip file1.txt file2.txt
+   Unzip:
+   unzip files.zip
+
+c) Close terminal:
+   exit
+   or press Ctrl+D
+
+d) Permissions and ownership:
+   Create file:
+      echo "Cyber Security Lab" > lab.txt
+   View permissions:
+      ls -l lab.txt
+   Set permissions:
+      chmod 755 lab.txt
+   Change owner/group (replace with a real local account):
+      sudo chown student:student lab.txt
+   chmod 755 means owner has read/write/execute; group and others have read/execute.
+   Example permission display: -rwxr-xr-x
+
+2. WIRESHARK – TCP THREE-WAY HANDSHAKE
+
+Procedure:
+1. Start Wireshark capture.
+2. Generate a new TCP connection to a local server:
+   Terminal 1:
+      python3 -m http.server 8000
+   Terminal 2:
+      curl http://127.0.0.1:8000/
+3. Apply filter:
+      tcp.flags.syn == 1
+   Or inspect a connection in Statistics > Conversations.
+4. Select the three initial handshake packets and expand Transmission Control Protocol.
+
+Client IP and source port:
+- Select the first SYN packet.
+- Source IP is the client IP.
+- TCP source port is usually an ephemeral high port.
+- Destination port is the server listening port (8000 in this example).
+
+Three segments:
+1) First segment – SYN
+   Direction: Client -> Server
+   Flags: SYN=1, ACK=0
+   Meaning: client requests a connection and proposes an initial sequence number.
+
+2) Second segment – SYN, ACK
+   Direction: Server -> Client
+   Flags: SYN=1, ACK=1
+   Meaning: server acknowledges client's SYN and sends its own SYN.
+
+3) Third segment – ACK
+   Direction: Client -> Server
+   Flags: ACK=1, SYN=0
+   Meaning: client acknowledges server's SYN; connection is established.
+
+For each packet record source port, destination port and whether ACK, PSH, SYN and FIN are set. The usual initial handshake is SYN -> SYN/ACK -> ACK. PSH and FIN are normally not set in these initial three packets.
+
+Worksheet:
+Client IP: ____________________
+First SYN source port: __________ destination port: __________
+Flags: ACK [ ] PSH [ ] SYN [X] FIN [ ]
+Second SYN/ACK source port: __________ destination port: __________
+Flags: ACK [X] PSH [ ] SYN [X] FIN [ ]
+Third ACK source port: __________ destination port: __________
+Flags: ACK [X] PSH [ ] SYN [ ] FIN [ ]
+
+Use the actual TCP header flags shown by your capture; packet offloading/capture context can affect observations.
+
+3. NMAP
+
+a) Aggressive scan:
+      nmap -A 127.0.0.1
+   Enables OS detection, version detection, scripts and traceroute.
+
+b) Ping/host discovery:
+      nmap -sn 127.0.0.1
+   Checks host reachability without port scanning.
+
+c) Service/version detection:
+      nmap -sV 127.0.0.1
+   Probes open ports to identify services and versions.
+
+d) UDP and host-discovery:
+   First discover hosts:
+      nmap -sn 127.0.0.1
+   Then scan UDP:
+      sudo nmap -sU 127.0.0.1
+   Host discovery and UDP port scanning are separate phases.
+
+4. BURP SUITE – REPEATER AND DECODER
+
+a) Repeater:
+1. Capture a request to local DVWA in Proxy > HTTP history.
+2. Right-click > Send to Repeater.
+3. Inspect request method, path, headers and body.
+4. Change one harmless parameter and click Send.
+5. Compare response status, body and length.
+Purpose: manually replay and modify an HTTP request.
+
+b) Decoder:
+1. Open Decoder.
+2. Enter Base64 text:
+      SGVsbG8gV29ybGQ=
+3. Select Decode as > Base64.
+   Output: Hello World
+4. Enter Hello World and select Encode as > Base64 to encode it.
+5. URL example: Hello%20World decoded as URL gives Hello World.
+
+5. HYDRA – LOCAL PASSWORD AUDIT
+
+Create a test wordlist:
+   mkdir -p ~/cyber-lab
+   cd ~/cyber-lab
+   printf 'wrongpass\nLabPass123!\n' > passwords.txt
+
+Create/configure a disposable local account labuser with test password LabPass123! and ensure SSH is running on your own VM. Run:
+   hydra -l labuser -P passwords.txt ssh://127.0.0.1
+
+Representative output may identify:
+   login: labuser   password: LabPass123!
+
+Hydra is an online login auditing tool. Exact output depends on service configuration. Never use it against third-party accounts or public services.
+
+6. DVWA – SQL INJECTION
+
+Use only the local DVWA SQL Injection module, with the instructor-approved security level (commonly Low for demonstration).
+
+a) Fetch second user's details:
+      2
+
+b) Retrieve all records:
+      1' OR '1'='1' #
+
+c) Determine number of columns:
+      1' ORDER BY 1 #
+      1' ORDER BY 2 #
+      1' ORDER BY 3 #
+      1' ORDER BY 4 #
+   The first invalid index indicates that the previous index was the column count.
+
+d) Current database name:
+      1' UNION SELECT database(), user() #
+   Assumes two compatible output columns.
+
+e) Retrieve usernames and hashes:
+      1' UNION SELECT user, password FROM users #
+   UNION SELECT requires the same number of columns and compatible data types as the original query. Adapt only to the local DVWA query structure.
+
+f) CrackStation:
+   Copy a disposable DVWA training hash into CrackStation. It may return a matching password only if the hash is supported and in its lookup database. Hashes are not decrypted.
+
+7. OPENSSL – RSA KEY GENERATION AND MESSAGE ENCRYPTION
+
+Create a working directory:
+   mkdir -p ~/cyber-lab/crypto
+   cd ~/cyber-lab/crypto
+
+a) Generate 2048-bit RSA private key:
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
+
+b) Extract public key:
+   openssl pkey -in private.pem -pubout -out public.pem
+
+c) Create message file:
+   printf 'RSA lab message' > message.txt
+
+d) Encrypt using public key (OAEP with SHA-256):
+   openssl pkeyutl -encrypt -pubin -inkey public.pem -in message.txt -out message.enc -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256
+
+To verify decryption:
+   openssl pkeyutl -decrypt -inkey private.pem -in message.enc -out message_dec.txt -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256
+   cat message_dec.txt
+   cmp -s message.txt message_dec.txt && echo "MATCH"
+
+Expected text: RSA lab message
+Keep private.pem secret. public.pem may be shared. RSA is suitable for short messages; real systems commonly use hybrid encryption.
+
+8. CYBERCHEF – RC4
+
+1. Open CyberChef and enter a short harmless plaintext, e.g. Hello.
+2. Add the RC4 operation.
+3. Enter a lab-only key.
+4. Observe output bytes/ciphertext.
+5. Apply RC4 again to the ciphertext with the same key to recover the original plaintext (stream-cipher XOR property).
+RC4 is deprecated and insecure; this is a historical algorithm demonstration only.
+
+9. CAESAR CIPHER – C++ ENCRYPTION AND DECRYPTION
+
+Program:
+#include <iostream>
+#include <string>
+using namespace std;
+string encryptText(string s, int shift) {
+    shift = (shift % 26 + 26) % 26;
+    for (char &c : s) {
+        if (c >= 'A' && c <= 'Z')
+            c = 'A' + (c - 'A' + shift) % 26;
+        else if (c >= 'a' && c <= 'z')
+            c = 'a' + (c - 'a' + shift) % 26;
+    }
+    return s;
+}
+int main() {
+    string text;
+    int key;
+    cout << "Enter plaintext: ";
+    getline(cin, text);
+    cout << "Enter shift: ";
+    cin >> key;
+    string cipher = encryptText(text, key);
+    string decrypted = encryptText(cipher, -key);
+    cout << "Encrypted: " << cipher << endl;
+    cout << "Decrypted: " << decrypted << endl;
+    return 0;
+}
+
+Compile and run:
+   g++ caesar.cpp -o caesar && ./caesar
+
+Sample:
+   Enter plaintext: HELLO
+   Enter shift: 3
+   Encrypted: KHOOR
+   Decrypted: HELLO
+
+Explanation: each alphabetic character is shifted by the key. Decryption shifts backward by the same key. Spaces, punctuation and digits remain unchanged.
+
+============================================================
+SET 4
+============================================================
+
+1. LINUX COMMANDS
+
+a) Permissions and ownership:
+   chmod 755 script.sh
+   sudo chown user:group file.txt
+   ls -l file.txt
+
+b) Terminate/kill a process:
+   kill PID
+   or:
+   kill -TERM PID
+   Force kill only as a last resort:
+   kill -KILL PID
+   Find PID using ps aux or top.
+
+c) Check host reachability:
+   ping -c 4 example.com
+   Sends four ICMP echo requests. Use an approved lab host if required.
+
+d) Show path packets take to a host:
+   traceroute example.com
+   Alternative:
+   tracepath example.com
+
+2. WIRESHARK – HTTP ANALYSIS
+
+Follow the same HTTP capture procedure and answer all nine questions from Set 1, Question 2:
+- Client IP: source IP of outgoing HTTP request.
+- Destination IPs and domains: read destination column and correlate DNS/Resolved Addresses.
+- HTTP method/version: expand HTTP request details.
+- Status code: matching HTTP response.
+- Last modified: Last-Modified response header, if present.
+- First two GET packet numbers: filter http.request.method == "GET".
+- First GET to response delay: subtract matching timestamps.
+- Total GETs: count filtered request packets.
+- First-to-last GET interval: subtract timestamps.
+- Server software: Server response header, if present.
+
+Filters:
+   http
+   http.request
+   http.request.method == "GET"
+   http.response
+   tcp.port == 80
+
+Do not invent packet numbers, IP addresses, timings or server headers. Record the values from the capture.
+
+3. NMAP
+
+a) Xmas scan:
+   sudo nmap -sX 127.0.0.1
+   Sends TCP probes with FIN, PSH and URG flags set.
+
+b) TCP FIN scan:
+   sudo nmap -sF 127.0.0.1
+   Sends TCP FIN probes.
+
+c) FTP bounce scan:
+   nmap -b ftp-user:password@127.0.0.1 127.0.0.1
+   This is a historical test and requires a deliberately configured lab FTP server that permits bounce behavior. It is commonly disabled/blocked. Use only an instructor-provided lab FTP server.
+
+d) Host discovery:
+   nmap -sn 127.0.0.1
+   Checks whether the host appears reachable without port scanning.
+
+4. HYDRA – PASSWORD AUDIT
+
+Use the local disposable SSH test account and wordlist:
+   mkdir -p ~/cyber-lab
+   cd ~/cyber-lab
+   printf 'wrongpass\nLabPass123!\n' > passwords.txt
+   hydra -l labuser -P passwords.txt ssh://127.0.0.1
+
+The account labuser and password LabPass123! must be created specifically for the isolated test VM. Do not test real services/accounts.
+
+5. BURP SUITE – COMPARER AND INTRUDER
+
+a) Comparer:
+1. Capture two related local DVWA requests/responses.
+2. Send/select both items in Comparer.
+3. Load first and second items.
+4. Choose Words or Bytes comparison.
+5. Inspect highlighted differences in headers, tokens or response content.
+Purpose: compare two pieces of data; differences require interpretation.
+
+b) Intruder:
+1. Send a harmless local DVWA request to Intruder.
+2. In Positions, clear automatic markers and mark a non-sensitive parameter such as q=§test§.
+3. Choose Sniper.
+4. In Payloads > Simple list, add benign values: test, hello, 123.
+5. Start attack and compare status, response length and content.
+Purpose: automate controlled parameter testing. Do not brute-force accounts or overload a shared service.
+
+6. DVWA – REFLECTED XSS, COMMAND INJECTION AND FILE UPLOAD
+
+Use the local isolated DVWA instance. Set Low security only if permitted by instructor.
+
+a) Reflected XSS:
+   <script>alert('XSS test')</script>
+   Submit in XSS (Reflected). A vulnerable page may display an alert reading XSS test.
+   Defence: context-aware output encoding, safe templating and CSP.
+
+b) Command Injection:
+   First input:
+      127.0.0.1
+   Then harmless test:
+      127.0.0.1; whoami
+   or:
+      127.0.0.1 && pwd
+   Compare output. If vulnerable, the command output may appear after ping output.
+   Defence: avoid shell invocation; use safe APIs, fixed allow-lists and separate arguments.
+
+c) File Upload:
+   Create lab-note.txt with content "DVWA file upload test".
+   Open File Upload, select it and click Upload.
+   Record success/error and upload path. Remove the test file afterwards.
+   Defence: allow-list extensions, inspect file signatures, randomize server names, store outside web root, disable execution and enforce size/access controls.
+
+7. OPENSSL – MD5, SHA-1 AND SHA-256 HASHES
+
+Create text file:
+   mkdir -p ~/cyber-lab/crypto
+   cd ~/cyber-lab/crypto
+   printf 'Cyber Security hash practical' > hash_input.txt
+
+Calculate MD5:
+   openssl dgst -md5 hash_input.txt
+
+Calculate SHA-1:
+   openssl dgst -sha1 hash_input.txt
+
+Calculate SHA-256:
+   openssl dgst -sha256 hash_input.txt
+
+Output format is:
+   MD5(hash_input.txt)= hexadecimal_digest
+   SHA1(hash_input.txt)= hexadecimal_digest
+   SHA256(hash_input.txt)= hexadecimal_digest
+
+Exact digest depends on exact file bytes, including spaces and newline characters. MD5 and SHA-1 are collision-broken; SHA-256 is the appropriate one among these for a basic modern digest demonstration. Hashing is one-way, not encryption.
+
+8. CYBERCHEF – CAESAR CIPHER
+
+1. Open CyberChef.
+2. Enter:
+      HELLO
+3. Add Caesar Cipher operation and set shift to 3.
+4. Output:
+      KHOOR
+5. For decryption, use shift -3 (or 23):
+      KHOOR -> HELLO
+A Caesar cipher replaces each letter with another letter a fixed number of positions later in the alphabet.
+
+9. RSA ALGORITHM – C++ ENCRYPTION AND DECRYPTION
+
+Use the same educational RSA C++ program given in Set 1, Question 9.
+Key values:
+   p=61, q=53
+   n=3233
+   phi=3120
+   e=17
+   d=2753
+Compile:
+   g++ rsa.cpp -o rsa && ./rsa
+Sample input 65 gives:
+   Public key: (17, 3233)
+   Private key: (2753, 3233)
+   Encrypted: 2790
+   Decrypted: 65
+
+============================================================
+SET 5
+============================================================
+
+1. LINUX COMMANDS
+
+a) Display IP information:
+   ip addr show
+   Alternative: ip a
+
+b) Show logged-in users:
+   who
+   or:
+   w
+
+c) Close terminal:
+   exit
+   or Ctrl+D
+
+d) Check host reachability:
+   ping -c 4 example.com
+   Use an instructor-approved host if required.
+
+2. WIRESHARK – DNS ANALYSIS
+
+Follow the DNS capture procedure from Set 2, Question 2.
+
+a) Transport:
+   Ordinary DNS queries commonly use UDP; TCP is used in certain cases. Record the transport shown in your packet.
+
+b) Ports:
+   Query destination port is usually 53. Response source port is usually 53. Verify the packet headers.
+
+c) DNS query destination IP vs local DNS:
+   Read the query's destination IP in Wireshark.
+   Windows:
+      ipconfig /all
+   Linux:
+      resolvectl status
+      cat /etc/resolv.conf
+   Compare the values. VPNs, routers and local stub resolvers can cause differences.
+
+d) Query type and query answers:
+   Expand DNS > Queries and record type (A, AAAA, MX etc.). A normal query has zero answers because it is requesting information.
+
+e) Response answer count and contents:
+   Expand DNS > Answers in the response. Record answer count, record type, name, TTL and data.
+
+f) OSI layer:
+   DNS is Application Layer (Layer 7).
+
+3. NMAP
+
+a) Scan a range of IPs:
+   nmap 192.0.2.10-20
+   Replace with your instructor-approved lab range.
+
+b) SYN scan:
+   sudo nmap -sS 127.0.0.1
+
+c) Service/version detection:
+   nmap -sV 127.0.0.1
+
+d) Scan ports 1–1000:
+   nmap -p 1-1000 127.0.0.1
+
+4. JOHN THE RIPPER – HASH FILE GENERATION AND AUDIT
+
+Generate a lab-only SHA-512-crypt hash:
+   python3 - <<'PY'
+import crypt
+print(crypt.crypt("LabPass123!", crypt.mksalt(crypt.METHOD_SHA512)))
+PY
+
+If Python crypt is unavailable, use on a disposable Linux VM:
+   mkpasswd --method=sha-512 'LabPass123!'
+
+Place the complete generated hash in username:hash format:
+   echo 'labuser:$6$REPLACE_WITH_GENERATED_HASH' > hashes.txt
+
+Replace the placeholder with the full generated hash.
+Run:
+   john --format=sha512crypt hashes.txt
+Show:
+   john --show --format=sha512crypt hashes.txt
+
+A representative successful result may be:
+   labuser:LabPass123!:...
+   1 password hash cracked, 0 left
+
+5. BURP SUITE – COMPARER AND INTRUDER
+
+a) Comparer:
+   Capture two related local DVWA requests/responses, load both in Comparer, choose Words or Bytes and inspect highlighted differences. Record what changed. A difference is not automatically a vulnerability.
+
+b) Intruder:
+   Send a harmless local DVWA request to Intruder. Mark only a non-sensitive parameter (e.g. q=§test§), choose Sniper, add benign values (test, hello, 123) and start. Compare status code, response length and content. Do not brute-force real accounts or overload services.
+
+6. DVWA – REFLECTED XSS, COMMAND INJECTION AND FILE UPLOAD
+
+Use local isolated DVWA only.
+
+a) Reflected XSS:
+      <script>alert('XSS test')</script>
+   Enter in XSS (Reflected) and submit. A vulnerable page may show an alert. Explain that untrusted input was reflected without correct output encoding.
+
+b) Command Injection:
+   Normal input:
+      127.0.0.1
+   Harmless separator test:
+      127.0.0.1; whoami
+   Compare output for evidence of command execution. Do not run destructive commands.
+
+c) File Upload:
+   Create lab-note.txt containing "DVWA file upload test", upload it, record the result/path and remove it after the practical. Do not upload executable files or web shells.
+
+Mitigations:
+- XSS: context-aware output encoding and safe templating.
+- Command injection: avoid shell calls; use safe APIs and allow-lists.
+- Upload: allow-list file types, inspect signatures, randomize names, store outside web root and disable execution.
+
+7. OPENSSL – RSA ENCRYPTION AND DECRYPTION
+
+Create working directory:
+   mkdir -p ~/cyber-lab/crypto
+   cd ~/cyber-lab/crypto
+
+a) Generate RSA private key:
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
+
+b) Extract public key:
+   openssl pkey -in private.pem -pubout -out public.pem
+
+c) Create message file:
+   printf 'RSA lab message' > message.txt
+
+d) Encrypt message using public key:
+   openssl pkeyutl -encrypt -pubin -inkey public.pem -in message.txt -out message.enc -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256
+
+Optional verification by decrypting with private key:
+   openssl pkeyutl -decrypt -inkey private.pem -in message.enc -out message_dec.txt -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256
+   cat message_dec.txt
+   cmp -s message.txt message_dec.txt && echo "MATCH"
+
+Keep private.pem secret. public.pem is the shareable key. RSA encryption is for short messages; hybrid encryption is used for larger data.
+
+8. CYBERCHEF – SHA-256
+
+1. Open CyberChef.
+2. Enter exact input:
+      Cyber Security
+3. Add SHA2 operation and configure 256 bits, or choose SHA-256 if available.
+4. Read the 64-character hexadecimal digest in Output.
+5. Hashing is one-way; there is no decryption.
+If comparing with OpenSSL, ensure the input bytes are exactly the same and no extra newline is added.
+
+9. DIFFIE–HELLMAN – SHARED KEY GENERATION
+
+Use the same C++ program from Set 2, Question 9.
+
+Sample parameters:
+   p=23, g=5
+   Alice private a=6
+   Bob private b=15
+   Alice public A=5^6 mod 23=8
+   Bob public B=5^15 mod 23=19
+   Alice shared key = 19^6 mod 23=2
+   Bob shared key = 8^15 mod 23=2
+
+Compile:
+   g++ diffie_hellman.cpp -o dh && ./dh
+
+Expected output:
+   Public values: p = 23, g = 5
+   Alice public value: 8
+   Bob public value: 19
+   Alice shared key: 2
+   Bob shared key: 2
 
